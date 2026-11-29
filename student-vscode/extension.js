@@ -11,11 +11,14 @@ function activate(context) {
     context.subscriptions.push(output);
     let target, backend, lesson;
     const viewers = createViews(context, output, runtime);
-    let doc, activeFile, stopping = false, lastStatus = 'Ready to start the navigation demo.';
+    let doc, activeFile, stopping = false, lastStatus = '';
     const pids = new Map();
     const refresh = registerControls(context, viewers, () => target, () => ({
         running: Boolean(activeFile), stopping,
-        status: activeFile ? (stopping ? 'Stopping ' : 'Running ') + activeFile : lastStatus,
+        status: activeFile ? (stopping ? 'Stopping ' : 'Running ') + activeFile :
+            (!target ? 'Select a connection to get started.' : lastStatus ||
+             (doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri) ?
+                 'Ready to run ' + path.basename(doc.fileName) : 'Open a Python file in your lesson folder.')),
         canRun: Boolean(target && doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri)),
     }));
     function currentEditor(editor) {
@@ -112,7 +115,7 @@ function activate(context) {
     async function startScript(name, file, folder) {
         if (activeFile) throw new Error('A script is already running.');
         activeFile = path.basename(file);
-        lastStatus = 'Ready.';
+        lastStatus = '';
         refresh();
         try {
             lesson = await task(name, runtime(['/usr/bin/python3', '-u', file], folder,

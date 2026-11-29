@@ -1,6 +1,10 @@
 # FOSSBot Classroom
 
-Open a folder containing your Python lessons in VS Code on Linux. Open the command palette (Ctrl+Shift+P), choose **FOSSBot: Select Connection**, then choose a target.
+On a configured classroom PC, students can start from VS Code without opening a terminal.
+
+1. Open the folder containing the lesson and click the **FOSSBot Classroom** robot icon on the left.
+2. Click **Select connection** and choose **Gazebo practice world**. The simulator, navigation and map start automatically, and selected sensor views open on the right.
+3. Open any lesson Python file in that folder and click **Run current Python file**. Click **Stop running script** to end the lesson or **Disconnect** to close the session.
 
 | Target | What starts | Requirements |
 | --- | --- | --- |
@@ -16,7 +20,7 @@ Use **Tasks: Terminate Task** to close the connection before changing targets.
 
 ## Watch the navigation demo
 
-Choose **FOSSBot: Start Gazebo Navigation Demo** in a trusted workspace. It opens the example and your selected views, starts the Humble practice world, and drives a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Script section on the left shows the active filename and a **Stop running script** button. After completion or cancellation the start buttons return. Run the demo again to replay. Terminate the **Connection** task to close the simulation and its desktop viewers.
+With this repository open as a trusted workspace, select the Gazebo practice world, open `student-vscode/examples/navigation.py`, and click **Run current Python file** to drive a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Script section on the left shows the active filename and a **Stop running script** button. After completion or cancellation the Run button returns. Click it to replay the route. Terminate the **Connection** task to close the simulation and its desktop viewers.
 
 ## First lesson
 
@@ -60,7 +64,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.6.0.vsix
+code --install-extension fossbot-classroom-0.6.1.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

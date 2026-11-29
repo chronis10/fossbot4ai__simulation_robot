@@ -18,7 +18,7 @@ function registerControls(context, viewers, getTarget, getScript) {
             view.webview.options = { enableScripts: true, localResourceRoots: [] };
             view.webview.onDidReceiveMessage(async message => {
                 if (message === 'ready') return refresh();
-                if (['connect','disconnect','run','stop','demo'].includes(message))
+                if (['connect','disconnect','run','stop'].includes(message))
                     return vscode.commands.executeCommand('fossbotClassroom.' + message);
                 const target = getTarget();
                 const options = viewers.options(target);
@@ -34,17 +34,17 @@ function registerControls(context, viewers, getTarget, getScript) {
                 button:disabled{opacity:.55;cursor:default}.secondary{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}
                 #stop{font-weight:bold;border:1px solid var(--vscode-errorForeground)}label{display:block;padding:3px 0}input{vertical-align:middle}
                 </style><h3>Script</h3><p id="status" aria-live="polite"></p>
-                <button id="run">▶ Run current Python file</button><button id="demo">▶ Start navigation demo</button><button id="stop" hidden>■ Stop running script</button>
+                <button id="run">▶ Run current Python file</button><button id="stop" hidden>■ Stop running script</button>
                 <h3>Connection</h3><p id="target"></p><button class="secondary" id="connect">Select connection</button><button class="secondary" id="disconnect">Disconnect</button>
                 <h3>Views</h3><div id="views"></div>
                 <script nonce="${nonce}">const api=acquireVsCodeApi(), el=id=>document.getElementById(id);
-                for(const id of ['run','demo','stop','connect','disconnect'])el(id).onclick=()=>api.postMessage(id);
+                for(const id of ['run','stop','connect','disconnect'])el(id).onclick=()=>api.postMessage(id);
                 addEventListener('message',({data:d})=>{
                     el('status').textContent=d.status;
                     el('target').textContent=d.target || 'Disconnected';
                     el('stop').hidden=!d.running;el('stop').disabled=d.stopping;
-                    el('run').hidden=el('demo').hidden=d.running;
-                    el('run').disabled=!d.canRun;el('demo').disabled=d.target && d.target!=='Gazebo practice world';
+                    el('run').hidden=d.running;
+                    el('run').disabled=!d.canRun;
                     el('disconnect').hidden=!d.target;el('connect').hidden=!!d.target;
                     const rows=el('views');rows.replaceChildren();
                     for(const item of d.options){
