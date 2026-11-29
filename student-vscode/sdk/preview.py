@@ -4,6 +4,9 @@ import base64
 import json
 import math
 import time
+import sys
+from queue import SimpleQueue
+from threading import Thread
 
 import cv2
 import numpy as np
@@ -12,7 +15,9 @@ from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image, Imu, JointState, LaserScan
 
-from fossbot import Robot, pose_of, yaw_of
+from std_msgs.msg import String
+
+from fossbot import HAT_INPUT, HAT_STATE, Robot, pose_of, yaw_of
 
 
 def image_uri(image, extension, mime):
@@ -59,6 +64,16 @@ def wheel_feedback(msg):
     return "\n".join(lines)
 
 
+def read_controls(queue, devices):
+    for line in sys.stdin:
+        try:
+            command = json.loads(line)
+            if isinstance(command, dict) and command.get("device") in devices:
+                queue.put(String(data=line.strip()))
+        except ValueError:
+            continue
+
+
 def main():
     topics = {
         "camera": (Image, "/camera/image_raw", qos_profile_sensor_data),
@@ -68,6 +83,9 @@ def main():
         "encoders": (JointState, "/joint_states", qos_profile_sensor_data),
         "map": (OccupancyGrid, "/map", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)),
     }
+    hat_views = ("proximity", "floor", "environment", "hat")
+    for view in hat_views:
+        topics[view] = (String, HAT_STATE, 1)
     parser = argparse.ArgumentParser()
     parser.add_argument("view", choices=topics)
     key = parser.parse_args().view
@@ -76,13 +94,23 @@ def main():
         map_image = None
         last_marker = None
 
+        controls = {"environment": ("noise", "light_level"), "hat": ("button",)}
+        if key in controls:
+            queue = SimpleQueue()
+            writer = robot.node.create_publisher(String, HAT_INPUT, 20)
+            Thread(target=read_controls, args=(queue, controls[key]), daemon=True).start()
         kind, topic, qos = topics[key]
         robot.node.create_subscription(kind, topic, lambda msg: pending.update({key: msg}), qos)
         while robot.context.ok():
             deadline = time.monotonic() + 0.3
             while time.monotonic() < deadline:
                 robot.executor.spin_once(timeout_sec=0.05)
+                if key in controls and not queue.empty() and writer.get_subscription_count():
+                    while not queue.empty():
+                        writer.publish(queue.get())
             update = {}
+            if key in hat_views and key in pending:
+                update["hatState"] = json.loads(pending.pop(key).data)
             if "pose" in pending:
                 msg = pending.pop("pose")
                 update["pose"] = dict(frame=msg.header.frame_id, **pose_of(msg.pose.pose)._asdict())

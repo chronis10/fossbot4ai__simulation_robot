@@ -47,6 +47,7 @@ def generate_launch_description():
              parameters=[{"robot_description": robot_xml, "use_sim_time": True}]),
         Node(package="gazebo_ros", executable="spawn_entity.py",
              arguments=["-entity", "fossbot", "-topic", "/robot_description", "-z", "0.023"]),
+        ExecuteProcess(cmd=["/usr/bin/python3", str(folder / "hat_node.py")], output="screen"),
         Node(package="nav2_map_server", executable="map_server", name="map_server",
              parameters=[{"use_sim_time": True, "topic_name": "/classroom/base_map",
                           "yaml_filename": str(map_file)}]),

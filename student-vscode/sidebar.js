@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const { createHatView } = require('./hat-view');
 const { randomUUID } = require('crypto');
 
 function registerControls(context, viewers, getTarget, getScript) {
@@ -59,7 +60,7 @@ function registerControls(context, viewers, getTarget, getScript) {
     return refresh;
 }
 
-function registerMonitor(context, views) {
+function registerMonitor(context, views, sendInput) {
     let panel;
     const frames = new Map();
     const post = message => panel?.webview.postMessage(message);
@@ -69,6 +70,7 @@ function registerMonitor(context, views) {
             view.onDidDispose(() => { if (panel === view) panel = undefined; });
             view.webview.options = { enableScripts: true, localResourceRoots: [] };
             view.webview.onDidReceiveMessage(message => {
+                if (message?.command && frames.has(message.key)) sendInput(message.key, message.command);
                 if (message === 'ready') {
                     post({ keys: [...frames.keys()] });
                     for (const [key, data] of frames) if (data) post({ key, data });
@@ -82,13 +84,22 @@ function registerMonitor(context, views) {
                 section{min-width:0}h3{font-size:12px;font-weight:600;margin:6px 0}
                 img{width:100%;object-fit:contain;vertical-align:top}
                 small,pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}small{color:var(--vscode-descriptionForeground)}
+                .hat-card{grid-column:1/-1;border-top:1px solid var(--vscode-panel-border)}
+                .hat-card small,.hat-card label{display:block;margin:4px 0}.hat-card output{white-space:pre-line}
+                .hat-card input{display:block;width:95%;accent-color:var(--vscode-focusBorder)}
+                .probe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:4px;align-items:center}
+                .led{display:inline-block;border:1px solid currentColor;border-radius:50%;width:1em;height:1em;margin-right:6px;vertical-align:middle}
+                .oled{background:#111;color:#bdf6ff;min-height:2.6em;padding:5px;margin:0 0 4px}
+                .hat-card button{touch-action:none;margin-right:4px;padding:4px 8px;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:1px solid transparent}
+                .hat-card button[aria-pressed=true]{border-color:var(--vscode-focusBorder);background:var(--vscode-button-background)}
                 </style>
                 <p id="empty">Select sensor views in FOSSBot Classroom.</p><main></main>
                 <script nonce="${nonce}">
                 const main=document.querySelector('main'), definitions=${JSON.stringify(views)};
-                const cards=new Map();
+                const api=acquireVsCodeApi(), createHatView=${createHatView.toString()};
+                const cards=new Map(), hatViews=new Map();
                 function layout(keys) {
-                    for(const [key,card] of cards) if(!keys.includes(key)){card.remove();cards.delete(key);}
+                    for(const [key,card] of cards) if(!keys.includes(key)){hatViews.get(key)?.dispose?.();hatViews.delete(key);card.remove();cards.delete(key);}
                     main.style.gridTemplateColumns='repeat('+ Math.max(1,Math.min(3,keys.length)) +',minmax(0,1fr))';
                     document.getElementById('empty').hidden=keys.length>0;
                     for(const key of keys){
@@ -98,6 +109,9 @@ function registerMonitor(context, views) {
                         card.querySelector('h3').textContent=definitions[key][0];
                         card.querySelector('img').alt=definitions[key][0];
                         card.querySelector('small').textContent='Waiting for '+definitions[key][1];
+                        if (['proximity','floor','environment','hat'].includes(key)) {
+                            hatViews.set(key,createHatView(key,card,command=>api.postMessage({key,command})));
+                        }
                         main.appendChild(card);cards.set(key,card);
                     }
                 }
@@ -105,12 +119,17 @@ function registerMonitor(context, views) {
                     if(m.keys){layout(m.keys);return;}
                     const card=cards.get(m.key);if(!card)return;
                     const d=m.data,img=card.querySelector('img');
+                    if(d.hatState && hatViews.has(m.key)){
+                        card.querySelector('small').hidden=true;
+                        card.querySelector('small').textContent='';
+                        hatViews.get(m.key).update(d.hatState);return;
+                    }
                     if(typeof d[m.key]==='string'){img.src=d[m.key];img.hidden=false;}
                     card.querySelector('small').textContent=definitions[m.key][1];
                     const p=d.pose;
                     card.querySelector('pre').textContent=p ? p.frame+' · x '+p.x.toFixed(2)+' m · y '+p.y.toFixed(2)+' m · yaw '+p.yaw.toFixed(2)+' rad' : d.text || '';
                 });
-                acquireVsCodeApi().postMessage('ready');</script>`;
+                api.postMessage('ready');</script>`;
         },
     };
     context.subscriptions.push(vscode.window.registerWebviewViewProvider('fossbotClassroom.sensors', provider,

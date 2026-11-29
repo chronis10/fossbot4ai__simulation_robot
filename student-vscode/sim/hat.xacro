@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<robot name="classroom_hat" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Nominal v2 mounts in ROS coordinates: +X forward, +Y left. -->
+  <xacro:macro name="hat_mount" params="id xyz rpy">
+    <link name="${id}"/>
+    <joint name="${id}_mount" type="fixed">
+      <parent link="base_footprint"/><child link="${id}"/><origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+  <xacro:macro name="range_probe" params="id xyz rpy topic minimum maximum halfangle">
+    <xacro:hat_mount id="${id}" xyz="${xyz}" rpy="${rpy}"/>
+    <gazebo reference="${id}">
+      <sensor name="${id}" type="gpu_ray">
+        <always_on>true</always_on><update_rate>10</update_rate>
+        <ray><scan><horizontal><samples>5</samples><min_angle>${-halfangle}</min_angle><max_angle>${halfangle}</max_angle></horizontal></scan>
+          <range><min>${minimum}</min><max>${maximum}</max><resolution>0.001</resolution></range></ray>
+        <plugin name="${id}_range" filename="libgazebo_ros_ray_sensor.so">
+          <ros><remapping>~/out:=${topic}</remapping></ros><output_type>sensor_msgs/LaserScan</output_type>
+          <frame_name>${id}</frame_name>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <!-- Tiny optical probes approximate reflected brightness with rendered luminance. -->
+  <xacro:macro name="light_probe" params="id frame far">
+    <gazebo reference="${frame}"><sensor name="${id}" type="camera">
+      <always_on>true</always_on><update_rate>8</update_rate>
+      <camera><horizontal_fov>0.35</horizontal_fov><image><width>8</width><height>8</height><format>R8G8B8</format></image>
+        <clip><near>0.001</near><far>${far}</far></clip></camera>
+      <plugin name="${id}_optical" filename="libgazebo_ros_camera.so">
+        <camera_name>fossbot/sim/${id}</camera_name><frame_name>${frame}</frame_name>
+      </plugin>
+    </sensor></gazebo>
+  </xacro:macro>
+  <xacro:range_probe id="ultrasonic" xyz="0.085 0 0.04" rpy="0 0 0" topic="/fossbot/sim/range/ultrasonic" minimum="0.02" maximum="4.0" halfangle="0.131"/>
+  <xacro:macro name="perimeter" params="side xyz angle">
+    <xacro:range_probe id="ir_${side}" xyz="${xyz}" rpy="0 0 ${angle}" topic="/fossbot/sim/range/${side}" minimum="0.015" maximum="0.30" halfangle="0.035"/>
+  </xacro:macro>
+  <xacro:perimeter side="front_left"  xyz="0.07 0.055 0.057" angle="0.201"/>
+  <xacro:perimeter side="front_right" xyz="0.07 -0.055 0.057" angle="-0.201"/>
+  <xacro:perimeter side="side_left"   xyz="-0.01 0.086 0.057" angle="${pi/2}"/>
+  <xacro:perimeter side="side_right"  xyz="-0.01 -0.086 0.057" angle="${-pi/2}"/>
+  <xacro:macro name="floor_probe" params="side y">
+    <xacro:range_probe id="floor_${side}" xyz="0.06 ${y} 0.002" rpy="0 ${pi/2} 0" topic="/fossbot/sim/range/floor_${side}" minimum="0.002" maximum="0.04" halfangle="0.02"/>
+    <xacro:light_probe id="floor_${side}" frame="floor_${side}" far="0.045"/>
+  </xacro:macro>
+  <xacro:floor_probe side="left" y="0.025"/><xacro:floor_probe side="center" y="0"/><xacro:floor_probe side="right" y="-0.025"/>
+  <xacro:hat_mount id="ldr" xyz="0.08 -0.03 0.078" rpy="0 -0.35 0"/>
+  <xacro:light_probe id="ldr" frame="ldr" far="12"/>
+</robot>

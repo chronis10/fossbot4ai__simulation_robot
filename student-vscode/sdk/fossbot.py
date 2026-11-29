@@ -1,4 +1,5 @@
 """Student-facing ROS 2 interface. Use one Robot per script in a with block."""
+import json
 import math
 import os
 import time
@@ -14,8 +15,14 @@ from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image, Imu, JointState, LaserScan, Range
+from std_msgs.msg import String
 from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
+
+HAT_STATE = "/fossbot/sim/hat/state"
+HAT_INPUT = "/fossbot/sim/hat/input"
+PERIMETER = ("front_left", "front_right", "side_left", "side_right")
+FLOOR = ("left", "center", "right")
 
 Pose = namedtuple("Pose", "x y yaw")
 
@@ -39,6 +46,7 @@ class Robot:
         self.subscriptions = {}
         self.samples = {}
         self.velocity = self.node.create_publisher(Twist, "/cmd_vel", 1)
+        self.hat_writer = None
         self.motor = None
         self.last_drive = None
         self.nav = None
@@ -98,6 +106,78 @@ class Robot:
         if value != math.inf and not scan.range_min <= value <= scan.range_max:
             raise ValueError("Invalid range")
         return value
+
+    def _hat(self, ready=lambda state: True):
+        """Wait for a fresh simulator snapshot containing the requested reading."""
+        if HAT_STATE not in self.subscriptions:
+            def receive(msg):
+                self.samples[HAT_STATE] = json.loads(msg.data)
+            self.subscriptions[HAT_STATE] = self.node.create_subscription(String, HAT_STATE, receive, 1)
+        self.samples.pop(HAT_STATE, None)
+        self._wait(lambda: HAT_STATE in self.samples and ready(self.samples[HAT_STATE]),
+                   "the simulated FOSSBot HAT")
+        return self.samples[HAT_STATE]
+
+    def _hat_range(self, position):
+        ranges = self._hat(lambda state: position in state["ranges"])["ranges"]
+        return math.inf if ranges[position] is None else ranges[position]
+
+    def get_ir_distance(self, position):
+        """Perimeter IR distance in metres, or infinity outside its range."""
+        if position not in PERIMETER:
+            raise ValueError("Choose " + ", ".join(PERIMETER))
+        return self._hat_range(position)
+
+    def get_floor_distance(self, position):
+        """Clearance under the given floor probe, in metres."""
+        if position not in FLOOR:
+            raise ValueError("Choose left, center or right")
+        return self._hat_range("floor_" + position)
+
+    def get_floor_sensor(self, position):
+        """Rendered floor brightness from 0 (black) to 1023 (white)."""
+        if position not in FLOOR:
+            raise ValueError("Choose left, center or right")
+        return self._hat(lambda state: position in state["floor"])["floor"][position]
+
+    def check_on_line(self, position, threshold=200):
+        """Detect a dark floor marking with a threshold adjustable for the stage."""
+        if position not in FLOOR:
+            raise ValueError("Choose left, center or right")
+        probe = "floor_" + position
+        state = self._hat(lambda state: probe in state["ranges"] and position in state["floor"])
+        return state["ranges"][probe] is not None and state["floor"][position] < threshold
+
+    def get_light_sensor(self):
+        """Relative brightness at the LDR from 0 to 1023."""
+        return self._hat(lambda state: state["light"] is not None)["light"]
+
+    def get_noise_detection(self):
+        """Classroom sound input, 0 to 100 percent."""
+        return self._hat()["noise"]
+
+    def is_button_pressed(self, number):
+        if type(number) is not int or not 1 <= number <= 3:
+            raise ValueError("Choose button 1, 2 or 3")
+        return self._hat()["buttons"][number - 1]
+
+    def _set_hat(self, device, value):
+        if self.hat_writer is None:
+            self.hat_writer = self.node.create_publisher(String, HAT_INPUT, 5)
+        self._wait(lambda: self.hat_writer.get_subscription_count() > 0, "the simulated FOSSBot HAT")
+        self.hat_writer.publish(String(data=json.dumps({"device": device, "value": value})))
+        self._hat(lambda state: state[device] == value)
+
+    def set_rgb(self, red, green, blue):
+        values = [red, green, blue]
+        if not all(type(v) is int and 0 <= v <= 255 for v in values):
+            raise ValueError("RGB channels must be integers from 0 to 255")
+        self._set_hat("rgb", values)
+
+    def write_oled(self, text):
+        if not isinstance(text, str) or len(text) > 168:
+            raise ValueError("Use up to 168 characters for the OLED")
+        self._set_hat("oled", text)
 
     def get_localization(self, frame="odom"):
         """Pose in odometry or another TF frame (metres, metres, radians)."""

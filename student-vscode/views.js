@@ -12,12 +12,20 @@ const views = {
     map: ['Occupancy map', '/map'],
     pose: ['Localization', '/odom'],
     imu: ['IMU', '/imu/data_raw'],
+    proximity: ['Proximity sensors', 'Front ultrasonic and four perimeter IR sensors'],
+    floor: ['Floor IR', 'Three underside distance and line sensors'],
+    environment: ['Light and sound', 'LDR and simulated sound level'],
+    hat: ['HAT controls', 'Three buttons, RGB LED and OLED'],
     encoders: ['Wheel encoders', '/joint_states'],
 };
 
 function createViews(context, output, runtime) {
     const open = new Map();
-    const monitor = registerMonitor(context, views);
+    const inputs = new Map();
+    const monitor = registerMonitor(context, views, (key, command) => {
+        const stream = inputs.get(key);
+        if (stream?.writable) stream.write(JSON.stringify(command) + '\n');
+    });
     const changed = new vscode.EventEmitter();
     context.subscriptions.push(changed);
     const root = context.extensionPath;
@@ -25,7 +33,7 @@ function createViews(context, output, runtime) {
     const configFile = path.join(root, 'sim/classroom.rviz');
 
     function available(key, target) {
-        if (key === 'gazebo' && target?.hardware) return false;
+        if (target?.hardware && ['gazebo', 'proximity', 'floor', 'environment', 'hat'].includes(key)) return false;
         return !['gazebo', 'rviz'].includes(key) || Boolean(process.env.DISPLAY);
     }
 
@@ -55,11 +63,16 @@ function createViews(context, output, runtime) {
         function close() {
             if (open.get(key) !== close) return;
             open.delete(key);
+            inputs.delete(key);
             if (!desktop) monitor.remove(key);
             changed.fire();
             child.kill();
         }
         open.set(key, close);
+        if (!hardware && ['environment', 'hat'].includes(key)) {
+            inputs.set(key, child.stdin);
+            child.stdin.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
+        }
         if (!desktop) {
             monitor.add(key);
             readline.createInterface({ input: child.stdout }).on('line', line => {

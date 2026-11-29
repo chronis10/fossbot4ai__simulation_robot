@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <robot name="fossbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:include filename="$(arg description_dir)/urdf/fossbot.urdf.xacro"/>
+  <xacro:include filename="hat.xacro"/>
 
   <!-- Gazebo Classic uses Ogre material names for the CAD mesh colours. -->
   <xacro:macro name="paint" params="link color">

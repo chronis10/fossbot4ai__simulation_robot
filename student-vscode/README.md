@@ -21,7 +21,7 @@ Use **Tasks: Terminate Task** to close the connection before changing targets.
 
 ## Local lessons and stages
 
-Open your lesson folder and its Python script. Choose **Select connection → Local Gazebo world** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. **Run current Python file** starts the lesson. Disconnect to switch stages. The repository includes three paired lessons in its top-level `examples` folder.
+Open your lesson folder and its Python script. Choose **Select connection → Local Gazebo world** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. **Run current Python file** starts the lesson. Disconnect to switch stages. The repository includes four paired lessons in its top-level `examples` folder.
 
 A local stage should contain a Gazebo Classic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Referenced Gazebo models can live in a sibling `models` folder or on GAZEBO_MODEL_PATH. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
 
@@ -49,7 +49,7 @@ The practice robot starts at the map origin, facing a wall about 1.45 m away. Th
 | Method | Meaning and ROS interface |
 | --- | --- |
 | get_distance() | Forward lidar beam in metres from /scan, using the scan frame's transform to base_footprint. Positive infinity means no return. |
-| get_distance("ultrasonic") | Physical front range sensor on /fossbot/ultrasonic, metres. |
+| get_distance("ultrasonic") | Front range sensor on the physical robot or classroom simulator on /fossbot/ultrasonic, metres. |
 | get_localization() | Pose in /odom as x, y (metres) and yaw (radians). Pass "map" for map-frame TF localization. |
 | get_image() | BGR NumPy array from /camera/image_raw. |
 | get_encoders(), get_imu() | Timestamped JointState and Imu messages from /joint_states and /imu/data_raw. Read names alongside wheel positions and velocities. |
@@ -64,6 +64,19 @@ For hardware motion, explicitly call `robot.enable_motors()` first. Refresh whee
 
 Lessons use the ROS distribution's system Python. The Jazzy Docker runner mounts the open lesson folder at /lesson, so sibling modules and saved results work inside that folder. On the PC the Humble runner uses /usr/bin/python3. To run from a Humble terminal outside VS Code, source Humble, add this extension's sdk directory to PYTHONPATH, set ROS_DOMAIN_ID to your simulator's domain, and run your script.
 
+## Simulated HAT
+
+Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with the standard camera, lidar and HAT. In the left sidebar, select any of these views. The readings and controls appear in **Live sensors** on the right.
+
+| View | What students can do in Python |
+| --- | --- |
+| Proximity sensors | Call `get_distance("ultrasonic")` for the forward cone (up to 4 m). Call `get_ir_distance(position)` for the four short-range IR probes (up to 0.30 m). Positions are `front_left`, `front_right`, `side_left`, and `side_right`. All return metres, or `math.inf` for no return. |
+| Floor IR | Use `get_floor_distance(position)` for clearance in metres and `get_floor_sensor(position)` for reflected brightness from 0 (black) to 1023 (white). Positions are `left`, `center`, and `right`. Use `check_on_line(position, threshold=200)` for dark markings within reach of the probe. Materials and lighting affect the reading. |
+| Light and sound | Read relative scene brightness with `get_light_sensor()` (0–1023). The light slider scales this reading. The sound slider supplies `get_noise_detection()` (0–100 percent) for repeatable classroom experiments. |
+| HAT controls | Hold SW1, SW2 or SW3 with the mouse, Space or Enter. Read with `is_button_pressed(1)` through `is_button_pressed(3)`. Use `set_rgb(red, green, blue)` with integer channels 0–255 for the LED swatch. Use `write_oled(text)` for the text display (up to 168 characters, including newlines). |
+
+The perimeter and floor probes use nominal Platform mounting positions and sample the Gazebo world. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
+
 ## Install from source
 
 From the repository root, run:
@@ -71,7 +84,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.7.0.vsix
+code --install-extension fossbot-classroom-0.8.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
