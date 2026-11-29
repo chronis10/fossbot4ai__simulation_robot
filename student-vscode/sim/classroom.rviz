@@ -1,0 +1,50 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Global Options:
+    Fixed Frame: map
+    Background Color: 45; 48; 53
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Classroom map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Path
+      Name: Planned route
+      Enabled: true
+      Topic:
+        Value: /plan
+      Line Style: Billboards
+      Line Width: 0.035
+      Color: 5; 145; 78
+    - Class: rviz_default_plugins/Odometry
+      Name: Robot heading
+      Enabled: true
+      Topic:
+        Value: /odom
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 16; 102; 180
+        Shaft Length: 0.18
+        Shaft Radius: 0.04
+        Head Length: 0.09
+        Head Radius: 0.08
+      Covariance:
+        Value: false
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Target Frame: map
+      Scale: 110
+      Angle: 0
+      X: 0
+      Y: 0
+Window Geometry:
+  Hide Left Dock: true
+  Width: 780
+  Height: 520

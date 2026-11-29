@@ -10,6 +10,10 @@ Open a folder containing your Python lessons in VS Code on Linux. Open the comma
 
 The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Choose **FOSSBot: Open Robot Preview** to see camera frames, the occupancy grid and the current odometry coordinates. A blue arrow shows the robot on the map when the map-to-robot transform is available. The preview waits for each topic independently. Use **Tasks: Terminate Task** to close the connection before changing targets.
 
+## Watch the navigation demo
+
+Choose **FOSSBot: Start Gazebo Navigation Demo** in a trusted workspace. It opens the example and live preview, starts the Humble practice world, and drives a short route. On a graphical desktop, the practice launch also opens Gazebo and RViz. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. Run the command again to replay. Terminate the **Connection** task to close the simulation and its desktop viewers.
+
 ## First lesson
 
 ```python
@@ -52,7 +56,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.1.0.vsix
+code --install-extension fossbot-classroom-0.2.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

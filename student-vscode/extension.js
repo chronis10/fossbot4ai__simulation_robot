@@ -40,9 +40,8 @@ function activate(context) {
             vscode.TaskScope.Workspace, name, 'FOSSBot', run));
     }
 
-    command('fossbotClassroom.connect', async () => {
+    async function connect(mode) {
         if (lesson) throw new Error('Finish or terminate the running lesson before switching.');
-        const mode = await vscode.window.showQuickPick(['Gazebo practice world', 'Existing Gazebo simulation', 'Physical robot']);
         if (!mode) return;
         output.appendLine('Selected ' + mode);
         const hardware = mode === 'Physical robot';
@@ -69,6 +68,22 @@ function activate(context) {
         if (backend) output.appendLine('Started ' + backend.task.name);
         target = { hardware, domain, mode };
         vscode.window.showInformationMessage(mode + ' selected (ROS domain ' + domain + ').');
+    }
+
+    command('fossbotClassroom.connect', async () => connect(await vscode.window.showQuickPick(
+        ['Gazebo practice world', 'Existing Gazebo simulation', 'Physical robot'])));
+
+    command('fossbotClassroom.demo', async () => {
+        if (lesson) throw new Error('A lesson is already running.');
+        if (target && target.mode !== 'Gazebo practice world')
+            throw new Error('Select the Gazebo practice world before running its demo.');
+        if (!target) await connect('Gazebo practice world');
+        await vscode.commands.executeCommand('workbench.action.closeSidebar');
+        await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
+        const file = path.join(root, 'examples/navigation.py');
+        await vscode.window.showTextDocument(vscode.Uri.file(file), vscode.ViewColumn.One);
+        await vscode.commands.executeCommand('fossbotClassroom.preview');
+        lesson = await task('Navigation demo', runtime(['/usr/bin/python3', '-u', file], null, false, target.domain));
     });
 
     function selected() {
@@ -104,7 +119,7 @@ function activate(context) {
             if (message === 'ready') view.webview.postMessage(snapshot);
         });
         view.webview.html = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
-            <style>img{display:block;max-width:100%;max-height:36vh} h2{font-size:1.1em}</style>
+            <style>img{display:block;max-width:100%;max-height:36vh} #map{width:min(320px,100%,36vh);image-rendering:pixelated} h2{font-size:1.1em}</style>
             <h2>Localization</h2><p id="pose">Waiting for odometry…</p>
             <h2>Camera</h2><img id="camera" alt="Waiting for camera…">
             <h2>Occupancy map</h2><img id="map" alt="Waiting for /map from SLAM or a map server…">

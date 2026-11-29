@@ -164,6 +164,25 @@ class Robot:
             publisher.publish(kind())
             self.last_drive = None
 
+    def wait_for_navigation(self):
+        """Wait for the Nav2 navigator to finish its lifecycle startup."""
+        from lifecycle_msgs.msg import State
+        from lifecycle_msgs.srv import GetState
+
+        client = self.node.create_client(GetState, "/bt_navigator/get_state")
+        try:
+            self._wait(client.service_is_ready, client.srv_name)
+            deadline = time.monotonic() + self.timeout
+            while time.monotonic() < deadline:
+                state = client.call_async(GetState.Request())
+                self._wait(state.done, client.srv_name, deadline - time.monotonic())
+                if state.result().current_state.id == State.PRIMARY_STATE_ACTIVE:
+                    return
+                time.sleep(0.2)
+            raise TimeoutError("Nav2 did not become active")
+        finally:
+            self.node.destroy_client(client)
+
     def navigate(self, x, y, yaw=0.0, frame="map", timeout=60):
         """Wait for a Nav2 NavigateToPose goal, in metres and radians."""
         from action_msgs.msg import GoalStatus
