@@ -246,17 +246,20 @@
     <mass value="0.0083"/>
     <inertia ixx="1e-05" iyy="1e-05" izz="1e-05" ixy="0.0" iyz="0.0" ixz="0.0"/>
   </inertial>
+  <!-- Classroom camera_link is at the lens face. The PCB sits behind the printed holder. -->
+  <xacro:property name="camera_board_xyz" value="${'-0.0055 0 0' if '$(arg classroom_physics)' == 'true' else '0 0 0'}"/>
+  <xacro:property name="camera_board_size" value="${'0.0016 0.024 0.025' if '$(arg classroom_physics)' == 'true' else '0.025 0.024 0.009'}"/>
   <visual>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <origin xyz="${camera_board_xyz}" rpy="0 0 0"/>
     <geometry>
-      <box size="0.025 0.024 0.009"/>
+      <box size="${camera_board_size}"/>
     </geometry>
     <material name="green"/>
   </visual>
   <collision>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <origin xyz="${camera_board_xyz}" rpy="0 0 0"/>
     <geometry>
-      <box size="0.025 0.024 0.009"/>
+      <box size="${camera_board_size}"/>
     </geometry>
   </collision>
 </link>
@@ -331,7 +334,8 @@
 </joint>
 
 <joint name="camera_joint" type="fixed">
-  <origin xyz="0.0 -0.062 0.092" rpy="0 0 -1.57079632679"/>
+  <xacro:if value="$(arg classroom_physics)"><origin xyz="0.00005 -0.06726 0.09504" rpy="0 0 -1.57079632679"/></xacro:if>
+  <xacro:unless value="$(arg classroom_physics)"><origin xyz="0.0 -0.062 0.092" rpy="0 0 -1.57079632679"/></xacro:unless>
   <parent link="top_mount"/>
   <child link="camera_link"/>
 </joint>

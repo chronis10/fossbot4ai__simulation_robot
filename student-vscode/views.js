@@ -46,7 +46,7 @@ function createViews(context, output, runtime) {
     }
 
     function launch(key, target) {
-        const { hardware, domain, mode } = target;
+        const { hardware, domain } = target;
         const [label] = views[key];
         const desktop = key === 'gazebo' || key === 'rviz';
         let args;
@@ -54,13 +54,13 @@ function createViews(context, output, runtime) {
             args = ['gzclient'];
             if (canPreview(target) && fs.existsSync(previewPlugin))
                 args.push('--gui-client-plugin', previewPlugin);
-            if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
+            if (target.gazeboEnv) {
                 if (target.world) {
                     const directory = path.dirname(target.world);
                     const models = [directory, path.join(directory, 'models'), process.env.GAZEBO_MODEL_PATH];
                     args.unshift('GAZEBO_MODEL_PATH=' + models.filter(Boolean).join(path.delimiter));
                 }
-                args.unshift('env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain));
+                args.unshift('env', ...target.gazeboEnv);
             }
         } else if (key === 'rviz') {
             args = ['rviz2', '-d', hardware ? '/classroom/sim/classroom.rviz' : configFile,

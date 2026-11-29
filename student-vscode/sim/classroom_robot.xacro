@@ -15,6 +15,16 @@
   <xacro:paint link="lidar" color="Black"/>
   <xacro:paint link="camera_link" color="Green"/>
 
+  <link name="camera_lens"><visual>
+    <origin xyz="-0.0025 0 0" rpy="0 ${pi/2} 0"/>
+    <geometry><cylinder radius="0.0054" length="0.005"/></geometry>
+    <material name="lens_black"><color rgba="0.04 0.04 0.04 1"/></material>
+  </visual></link>
+  <joint name="camera_lens_mount" type="fixed">
+    <parent link="camera_link"/><child link="camera_lens"/>
+  </joint>
+  <xacro:paint link="camera_lens" color="DarkGrey"/>
+
   <!-- Allow a small resting contact patch on the tyres. -->
   <xacro:macro name="tyre_contact" params="link">
     <gazebo reference="${link}"><minDepth>0.0005</minDepth><maxVel>0.05</maxVel>
@@ -38,7 +48,7 @@
   <gazebo reference="camera_link">
     <sensor name="camera" type="camera">
       <update_rate>10</update_rate>
-      <camera><horizontal_fov>1.1</horizontal_fov><image><width>320</width><height>240</height></image></camera>
+      <camera><horizontal_fov>1.1</horizontal_fov><image><width>320</width><height>240</height></image><clip><near>0.005</near><far>100</far></clip></camera>
       <plugin name="camera" filename="libgazebo_ros_camera.so">
         <camera_name>camera</camera_name><frame_name>camera_optical_frame</frame_name>
       </plugin>

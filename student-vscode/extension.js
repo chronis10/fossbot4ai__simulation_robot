@@ -1,5 +1,6 @@
 const vscode = require('vscode');
 const path = require('path');
+const { randomUUID } = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const { chooseWorld } = require('./worlds');
@@ -84,7 +85,7 @@ function activate(context) {
         const domain = config().get(hardware ? 'robotDomain' : 'simDomain');
         if (config().get('robotDomain') === config().get('simDomain'))
             throw new Error('Choose different robot and simulator ROS domains in Settings.');
-        let args, world;
+        let args, world, gazeboEnv;
         if (hardware) {
             const host = await vscode.window.showInputBox({ prompt: 'Robot IP address or hostname',
                 value: context.workspaceState.get('host', ''), validateInput: v =>
@@ -98,7 +99,10 @@ function activate(context) {
                 world = await chooseWorld(doc);
                 if (!world) return;
             }
-            args = ['env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain), ...(world ? ['FOSSBOT_WORLD=' + world.fsPath] : []), 'ros2', 'launch',
+            // Classic routes poses by master URI, but discovers /scene_info through Ignition.
+            gazeboEnv = ['GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain),
+                'IGN_PARTITION=fossbot-classroom-' + randomUUID()];
+            args = ['env', ...gazeboEnv, ...(world ? ['FOSSBOT_WORLD=' + world.fsPath] : []), 'ros2', 'launch',
                 path.join(root, 'sim/classroom.launch.py'), 'desktop:=false'];
         }
         if (backend) throw new Error('Terminate the current FOSSBot connection task before switching.');
@@ -106,7 +110,7 @@ function activate(context) {
         target = undefined;
         if (args) backend = await task('Connection', runtime(args, null, hardware, domain));
         if (backend) output.appendLine('Started ' + backend.task.name);
-        target = { hardware, domain, mode, world: world?.fsPath };
+        target = { hardware, domain, mode, gazeboEnv, world: world?.fsPath };
         viewers.start(target);
         await vscode.commands.executeCommand('fossbotClassroom.controls.focus');
         if (viewers.options(target).some(item => item.picked && !['gazebo', 'rviz'].includes(item.id)))

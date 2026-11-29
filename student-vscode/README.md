@@ -77,7 +77,7 @@ Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with
 
 With a classroom simulation connected, click **Show sensor preview in Gazebo** under Connection. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor preview in Gazebo** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
 
-The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the gray block at the front is ultrasonic. Yellow marks the LDR and black marks the microphone. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
+The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the two gray transducers fit the round front openings for ultrasonic ranging. Yellow marks the LDR and black marks the microphone. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
 
 ## Install from source
 
@@ -88,7 +88,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.9.0.vsix
+code --install-extension fossbot-classroom-0.9.1.vsix
 ```
 
 To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
