@@ -22,3 +22,6 @@ robot_agent/agent_config.json
 agent_config.json
 motor-*.json
 *-calibration.json
+
+# Locally packaged classroom extension.
+student-vscode/*.vsix

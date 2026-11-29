@@ -202,6 +202,8 @@ class FossbotBridge(Node):
         self.tx_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.cmd_seq = 0
         self.cmd_lock = threading.Lock()
+        self.command_timeout = self.declare_parameter("command_timeout_s", 0.0).value
+        self.command_received = time.monotonic()
         self.pending_cmd = (CMD_STOP, 0.0, 0.0)
 
         self.frames = 0
@@ -563,15 +565,19 @@ class FossbotBridge(Node):
     # --- commands -------------------------------------------------------
     def on_cmd_vel(self, msg):
         with self.cmd_lock:
+            self.command_received = time.monotonic()
             self.pending_cmd = (CMD_TWIST, msg.linear.x, msg.angular.z)
 
     def on_motor_cmd(self, msg):
         with self.cmd_lock:
+            self.command_received = time.monotonic()
             self.pending_cmd = (CMD_DIRECT, msg.left, msg.right)
 
     def send_command(self):
         with self.cmd_lock:
             cmd_type, a, b = self.pending_cmd
+            if self.command_timeout > 0 and time.monotonic() - self.command_received > self.command_timeout:
+                cmd_type, a, b = CMD_STOP, 0.0, 0.0
         self.cmd_seq += 1
         frame = pack_command(self.cmd_seq, cmd_type, float(a), float(b))
         self.cmd_sent_at[self.cmd_seq] = time.monotonic()

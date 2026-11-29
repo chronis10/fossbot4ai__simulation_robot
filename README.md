@@ -27,6 +27,10 @@ robot unchanged.
 +-----------------------------+            +-----------------------------+
 ```
 
+## Student Python interface
+
+The [FOSSBot Classroom VS Code extension](student-vscode/README.md) runs Python lessons against the physical Jazzy bridge or a native Humble Gazebo simulation. It includes a practice world, Nav2 navigation, wheel control, sensor access and a camera, map and odometry preview.
+
 ## Requirements
 
 **Robot**

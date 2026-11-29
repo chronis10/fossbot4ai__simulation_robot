@@ -1,0 +1,58 @@
+# FOSSBot Classroom
+
+Open a folder containing your Python lessons in VS Code on Linux. Open the command palette (Ctrl+Shift+P), choose **FOSSBot: Select Connection**, then choose a target.
+
+| Target | What starts | Requirements |
+| --- | --- | --- |
+| Gazebo practice world | A two-wheel teaching robot, a wall, a known map and Nav2, on domain 42 | Native ROS 2 Humble, gazebo_ros_pkgs, nav2_bringup, cv_bridge, tf2_ros and Python OpenCV. Gazebo Classic uses the PC display for camera rendering. |
+| Existing Gazebo simulation | Attaches the lesson and preview to the selected ROS domain | A running Humble simulator using the topics below. Set **FOSSBot › Sim Domain** to match it. |
+| Physical robot | A Jazzy bridge in Docker on domain 43 | From the bridge repository run `docker compose build` once. Start the robot agent and enter the Pi's LAN IP or hostname. Stop any other hardware bridge using the same network ports first. |
+
+The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Choose **FOSSBot: Open Robot Preview** to see camera frames, the occupancy grid and the current odometry coordinates. A blue arrow shows the robot on the map when the map-to-robot transform is available. The preview waits for each topic independently. Use **Tasks: Terminate Task** to close the connection before changing targets.
+
+## First lesson
+
+```python
+from fossbot import Robot
+
+with Robot() as robot:
+    print(robot.get_localization())
+    print(robot.get_distance())
+    frame = robot.get_image()
+    print(frame.shape)
+    robot.navigate(0.65, 0.0)
+```
+
+The practice robot starts at the map origin, facing a wall about 1.45 m away. The provided map covers a 6 m square. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
+
+## Python interface
+
+| Method | Meaning and ROS interface |
+| --- | --- |
+| get_distance() | Forward lidar beam in metres from /scan, using the scan frame's transform to base_footprint. Positive infinity means no return. |
+| get_distance("ultrasonic") | Physical front range sensor on /fossbot/ultrasonic, metres. |
+| get_localization() | Pose in /odom as x, y (metres) and yaw (radians). Pass "map" for map-frame TF localization. |
+| get_image() | BGR NumPy array from /camera/image_raw. |
+| get_encoders(), get_imu() | Timestamped JointState and Imu messages from /joint_states and /imu/data_raw. Read names alongside wheel positions and velocities. |
+| navigate(x, y, yaw=0, frame="map", timeout=60) | Blocks until Nav2 reaches the goal or reports failure. Coordinates in metres and yaw in radians. Requires an active /navigate_to_pose action and localization. |
+| drive(linear, angular) | /cmd_vel forward speed in m/s and turn rate in rad/s. |
+| set_wheel_speeds(left, right, track=0.1866) | Left/right wheel rim speeds in m/s via the differential-drive model. Positive drives forward. |
+| enable_motors(enabled=True) | Call the physical bridge's enable service. |
+| set_motors(left, right) | Independent signed duty from −1 to +1 via the physical bridge's /fossbot/motor_cmd, for example during wheel PID exercises. |
+| stop() | Send zero to the last drive interface used by this script. Exiting the with block also calls stop(). |
+
+For hardware motion, explicitly call `robot.enable_motors()` first. Refresh wheel or velocity commands within 0.5 s during a control loop. The student hardware bridge stops forwarding stale commands after that interval. Disable motors with `robot.enable_motors(False)` after the exercise. Nav2 sends its own command stream. Start the hardware navigation and localization stack on the robot ROS domain when using navigation. Map preview reads the transient-local /map topic provided by SLAM or a map server.
+
+Lessons use the ROS distribution's system Python. The Jazzy Docker runner mounts the open lesson folder at /lesson, so sibling modules and saved results work inside that folder. On the PC the Humble runner uses /usr/bin/python3. To run from a Humble terminal outside VS Code, source Humble, add this extension's sdk directory to PYTHONPATH, set ROS_DOMAIN_ID to your simulator's domain, and run your script.
+
+## Install from source
+
+From the repository root, run:
+
+```sh
+cd student-vscode
+npx --yes @vscode/vsce package --no-dependencies
+code --install-extension fossbot-classroom-0.1.0.vsix
+```
+
+To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

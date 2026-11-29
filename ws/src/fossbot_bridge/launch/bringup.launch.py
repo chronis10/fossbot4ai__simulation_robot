@@ -33,6 +33,8 @@ def generate_launch_description():
             'robot_host',
             default_value=(os.environ.get('FOSSBOT_HOST', '').split('@')[-1] or None),
             description='Hostname or IP of the robot running fossbot_agent.py'),
+        DeclareLaunchArgument('command_timeout_s', default_value='0.0',
+                              description='Stop after this many seconds without a new drive command (0 disables)'),
         DeclareLaunchArgument(
             'params_file', default_value=default_params,
             description='ROS parameter YAML (defaults to the bundled bridge.yaml)'),
@@ -67,7 +69,8 @@ def generate_launch_description():
             executable='bridge_node',
             name='fossbot_bridge',
             output='screen',
-            parameters=[params, {'robot_host': robot_host}],
+            parameters=[params, {'robot_host': robot_host, 'command_timeout_s': ParameterValue(
+                LaunchConfiguration('command_timeout_s'), value_type=float)}],
         ),
         Node(
             package='fossbot_bridge',
