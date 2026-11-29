@@ -21,6 +21,13 @@ Visualization Manager:
       Line Style: Billboards
       Line Width: 0.035
       Color: 5; 145; 78
+    - Class: rviz_default_plugins/RobotModel
+      Name: FOSSBot v2
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
     - Class: rviz_default_plugins/Odometry
       Name: Robot heading
       Enabled: true

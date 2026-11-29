@@ -4,7 +4,7 @@ Open a folder containing your Python lessons in VS Code on Linux. Open the comma
 
 | Target | What starts | Requirements |
 | --- | --- | --- |
-| Gazebo practice world | A two-wheel teaching robot, a wall, a known map and Nav2, on domain 42 | Native ROS 2 Humble, gazebo_ros_pkgs, nav2_bringup, cv_bridge, tf2_ros and Python OpenCV. Gazebo Classic uses the PC display for camera rendering. |
+| Gazebo practice world | The repository’s FOSSBot v2 CAD model, a wall, a known map and Nav2, on domain 42 | Native ROS 2 Humble, xacro, robot_state_publisher, gazebo_ros_pkgs, nav2_bringup, cv_bridge, tf2_ros and Python OpenCV. Gazebo Classic uses the PC display for camera rendering. |
 | Existing Gazebo simulation | Attaches the lesson and preview to the selected ROS domain | A running Humble simulator using the topics below. Set **FOSSBot › Sim Domain** to match it. |
 | Physical robot | A Jazzy bridge in Docker on domain 43 | From the bridge repository run `docker compose build` once. Start the robot agent and enter the Pi's LAN IP or hostname. Stop any other hardware bridge using the same network ports first. |
 
@@ -56,7 +56,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.2.0.vsix
+code --install-extension fossbot-classroom-0.3.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

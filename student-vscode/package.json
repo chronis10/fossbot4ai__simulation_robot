@@ -3,11 +3,12 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "engines": { "vscode": "^1.80.0" },
   "categories": ["Education"],
   "main": "./extension.js",
+  "scripts": { "vscode:prepublish": "node bundle-description.js" },
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
   "contributes": {
     "taskDefinitions": [

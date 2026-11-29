@@ -1,8 +1,9 @@
 <?xml version="1.0" ?>
 <robot name="fossbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-<xacro:include filename="$(find fossbot_description)/urdf/materials.xacro" />
-<!-- <xacro:include filename="$(find fossbot_description)/urdf/fossbot_educational_gazebo.trans" /> -->
+<xacro:arg name="description_dir" default="$(find fossbot_description)" />
+<xacro:include filename="$(arg description_dir)/urdf/materials.xacro" />
+<!-- <xacro:include filename="$(arg description_dir)/urdf/fossbot_educational_gazebo.trans" /> -->
 <!-- gazebo plugins intentionally omitted: on the real robot the hardware
      bridge publishes /scan, /odom and /joint_states instead. -->
 <link name="base_link">
@@ -14,14 +15,14 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -43,14 +44,14 @@
   <visual>
     <origin xyz="0.071929 -0.031054 -0.0265" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/middle_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/middle_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0.071929 -0.031054 -0.0265" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/middle_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/middle_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -64,14 +65,14 @@
   <visual>
     <origin xyz="-0.073908 0.027002 -0.056306" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/left_fender_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/left_fender_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="blue"/>
   </visual>
   <collision>
     <origin xyz="-0.073908 0.027002 -0.056306" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/left_fender_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/left_fender_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -85,14 +86,14 @@
   <visual>
     <origin xyz="0.073972 0.025161 -0.056307" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/right_fender_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/right_fender_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="blue"/>
   </visual>
   <collision>
     <origin xyz="0.073972 0.025161 -0.056307" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/right_fender_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/right_fender_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -106,14 +107,14 @@
   <visual>
     <origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="black"/>
   </visual>
   <collision>
     <origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -127,14 +128,14 @@
   <visual>
     <origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="black"/>
   </visual>
   <collision>
     <origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -148,14 +149,14 @@
   <visual>
     <origin xyz="-0.065165 -0.039806 -0.053" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/top_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="blue"/>
   </visual>
   <collision>
     <origin xyz="-0.065165 -0.039806 -0.053" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/top_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -164,7 +165,7 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/caster_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/caster_1_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
@@ -180,14 +181,14 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -196,14 +197,14 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -212,14 +213,14 @@
   <visual>
     <origin xyz="0.000285 0.015746 -0.135" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/lidar__1__1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar__1__1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="black"/>
   </visual>
   <collision>
     <origin xyz="0.000285 0.015746 -0.135" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find fossbot_description)/meshes/lidar__1__1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar__1__1.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>

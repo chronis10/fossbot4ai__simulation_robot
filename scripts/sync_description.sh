@@ -19,6 +19,8 @@ s = s.replace(
     '<!-- gazebo plugins intentionally omitted: on the real robot the hardware\n     bridge publishes /scan, /odom and /joint_states instead. -->')
 s = s.replace("fossbot_educational_description", "fossbot_description")
 s = s.replace('<robot name="fossbot_educational_gazebo"', '<robot name="fossbot"')
+s = s.replace("$(find fossbot_description)", "$(arg description_dir)")
+s = s.replace("<xacro:include", '<xacro:arg name="description_dir" default="$(find fossbot_description)" />\n<xacro:include', 1)
 open(f"{dst}/urdf/fossbot.urdf.xacro", "w").write(s)
 PY
 echo "re-vendored from $SRC"

@@ -25,3 +25,4 @@ motor-*.json
 
 # Locally packaged classroom extension.
 student-vscode/*.vsix
+student-vscode/fossbot_description/
