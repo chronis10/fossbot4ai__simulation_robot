@@ -3,7 +3,7 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "license": "MIT",
   "engines": { "vscode": "^1.145.0" },
   "categories": ["Education"],

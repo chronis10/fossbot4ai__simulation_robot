@@ -9,6 +9,7 @@ On a configured classroom PC, students can start from VS Code without opening a 
 | Target | What starts | Requirements |
 | --- | --- | --- |
 | Gazebo practice world | The repository’s FOSSBot v2 CAD model, a wall, a known map and Nav2, on domain 42 | Native ROS 2 Humble, xacro, robot_state_publisher, gazebo_ros_pkgs, nav2_bringup, cv_bridge, tf2_ros and Python OpenCV. Gazebo Classic uses the PC display for camera rendering. |
+| Local Gazebo world | Starts the FOSSBot, sensors and Nav2 in a local Gazebo Classic .world or world-level .sdf file | Same requirements as the practice world. |
 | Existing Gazebo simulation | Attaches the lesson and preview to the selected ROS domain | A running Humble simulator using the topics below. Set **FOSSBot › Sim Domain** to match it. |
 | Physical robot | A Jazzy bridge in Docker on domain 43 | From the bridge repository run `docker compose build` once. Start the robot agent and enter the Pi's LAN IP or hostname. Stop any other hardware bridge using the same network ports first. |
 
@@ -17,6 +18,12 @@ The simulator and hardware use separate configurable ROS domains. Open a Python 
 Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar shows up to three feeds per row. Drag the sidebar divider to give the images more room. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
 
 Use **Tasks: Terminate Task** to close the connection before changing targets.
+
+## Local lessons and stages
+
+Open your lesson folder and its Python script. Choose **Select connection → Local Gazebo world** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. **Run current Python file** starts the lesson. Disconnect to switch stages. The repository includes three paired lessons in its top-level `examples` folder.
+
+A local stage should contain a Gazebo Classic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Referenced Gazebo models can live in a sibling `models` folder or on GAZEBO_MODEL_PATH. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
 
 ## Watch the navigation demo
 
@@ -64,7 +71,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.6.1.vsix
+code --install-extension fossbot-classroom-0.7.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

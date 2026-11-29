@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.6">
+  <world name="camera_colors">
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+    <include>
+      <uri>model://sun</uri>
+    </include>
+    <model name="blue_panel">
+      <static>true</static>
+      <pose>1.1 0.19 0.26 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.20 0.52</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.20 0.52</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.03 0.1 0.95 1</ambient>
+            <diffuse>0.03 0.1 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="red_panel">
+      <static>true</static>
+      <pose>1.1 -0.20 0.26 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.16 0.52</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.16 0.52</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.92 0.06 0.04 1</ambient>
+            <diffuse>0.92 0.06 0.04 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

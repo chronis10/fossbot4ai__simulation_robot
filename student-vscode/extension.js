@@ -2,6 +2,7 @@ const vscode = require('vscode');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { chooseWorld } = require('./worlds');
 const { registerControls } = require('./sidebar');
 const { createViews } = require('./views');
 
@@ -83,7 +84,7 @@ function activate(context) {
         const domain = config().get(hardware ? 'robotDomain' : 'simDomain');
         if (config().get('robotDomain') === config().get('simDomain'))
             throw new Error('Choose different robot and simulator ROS domains in Settings.');
-        let args;
+        let args, world;
         if (hardware) {
             const host = await vscode.window.showInputBox({ prompt: 'Robot IP address or hostname',
                 value: context.workspaceState.get('host', ''), validateInput: v =>
@@ -92,8 +93,12 @@ function activate(context) {
             await context.workspaceState.update('host', host);
             args = ['ros2', 'launch', 'fossbot_bridge', 'bringup.launch.py', 'robot_host:=' + host,
                 'use_dashboard:=false', 'command_timeout_s:=0.5'];
-        } else if (mode === 'Gazebo practice world') {
-            args = ['env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain), 'ros2', 'launch',
+        } else if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
+            if (mode === 'Local Gazebo world') {
+                world = await chooseWorld(doc);
+                if (!world) return;
+            }
+            args = ['env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain), ...(world ? ['FOSSBOT_WORLD=' + world.fsPath] : []), 'ros2', 'launch',
                 path.join(root, 'sim/classroom.launch.py'), 'desktop:=false'];
         }
         if (backend) throw new Error('Terminate the current FOSSBot connection task before switching.');
@@ -101,7 +106,7 @@ function activate(context) {
         target = undefined;
         if (args) backend = await task('Connection', runtime(args, null, hardware, domain));
         if (backend) output.appendLine('Started ' + backend.task.name);
-        target = { hardware, domain, mode };
+        target = { hardware, domain, mode, world: world?.fsPath };
         viewers.start(target);
         await vscode.commands.executeCommand('fossbotClassroom.controls.focus');
         if (viewers.options(target).some(item => item.picked && !['gazebo', 'rviz'].includes(item.id)))
@@ -110,7 +115,7 @@ function activate(context) {
     }
 
     command('fossbotClassroom.connect', async () => connect(await vscode.window.showQuickPick(
-        ['Gazebo practice world', 'Existing Gazebo simulation', 'Physical robot'])));
+        ['Gazebo practice world', 'Local Gazebo world', 'Existing Gazebo simulation', 'Physical robot'])));
 
     async function startScript(name, file, folder) {
         if (activeFile) throw new Error('A script is already running.');

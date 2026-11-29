@@ -1,0 +1,9 @@
+# FOSSBot lessons
+
+Open this folder in VS Code. Each lesson contains a Python script and a Gazebo Classic world with the same filename stem. Open the script first, then click **FOSSBot Classroom → Select connection → Local Gazebo world**. Choose its matching world and click **Run current Python file**. To change stages, click **Disconnect** and select another world.
+
+| Lesson | Stage | What to observe |
+| --- | --- | --- |
+| [Lidar stopping distance](01-lidar-stop/lidar_stop.py) | [Orange wall](01-lidar-stop/lidar_stop.world) | Watch the distance decrease until the robot stops half a metre from the wall. Change the stopping distance and rerun in a fresh world. |
+| [Camera colors](02-camera-colors/camera_colors.py) | [Colored panels](02-camera-colors/camera_colors.world) | Use the camera image to measure how much of the view is blue and where the blue panel appears. Try detecting red instead. |
+| [Waypoint navigation](03-waypoint-navigation/waypoints.py) | [Barrier course](03-waypoint-navigation/waypoints.world) | Follow the robot on the occupancy map as Nav2 routes around a barrier, visits two waypoints, and returns to the start. |

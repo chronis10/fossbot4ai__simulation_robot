@@ -36,8 +36,14 @@ function createViews(context, output, runtime) {
         let args;
         if (key === 'gazebo') {
             args = ['gzclient'];
-            if (mode === 'Gazebo practice world')
+            if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
+                if (target.world) {
+                    const directory = path.dirname(target.world);
+                    const models = [directory, path.join(directory, 'models'), process.env.GAZEBO_MODEL_PATH];
+                    args.unshift('GAZEBO_MODEL_PATH=' + models.filter(Boolean).join(path.delimiter));
+                }
                 args.unshift('env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain));
+            }
         } else if (key === 'rviz') {
             args = ['rviz2', '-d', hardware ? '/classroom/sim/classroom.rviz' : configFile,
                 '--ros-args', '-p', 'use_sim_time:=' + !hardware];

@@ -5,7 +5,7 @@ function registerControls(context, viewers, getTarget, getScript) {
     let panel;
     function refresh() {
         panel?.webview.postMessage({
-            target: getTarget()?.mode || '',
+            target: getTarget()?.world ? vscode.workspace.asRelativePath(getTarget().world) : getTarget()?.mode || '',
             ...getScript(),
             options: viewers.options(getTarget()),
         });
