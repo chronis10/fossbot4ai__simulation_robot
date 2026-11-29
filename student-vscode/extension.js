@@ -1,14 +1,21 @@
 const vscode = require('vscode');
 const path = require('path');
-const { spawn } = require('child_process');
-const readline = require('readline');
-const { randomUUID } = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const { createViews } = require('./views');
 
 function activate(context) {
     const root = context.extensionPath;
     const output = vscode.window.createOutputChannel('FOSSBot Classroom');
     context.subscriptions.push(output);
-    let target, panel, backend, lesson;
+    let target, backend, lesson;
+    const viewers = createViews(context, output, runtime);
+    const viewButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
+    viewButton.text = '$(eye) FOSSBot Views';
+    viewButton.tooltip = 'Choose Gazebo, RViz and sensor windows';
+    viewButton.command = 'fossbotClassroom.views';
+    viewButton.show();
+    context.subscriptions.push(viewButton);
     const config = () => vscode.workspace.getConfiguration('fossbotClassroom');
 
     function command(name, action) {
@@ -21,9 +28,14 @@ function activate(context) {
         }));
     }
 
-    function runtime(args, folder, hardware, domain) {
+    function runtime(args, folder, hardware, domain, desktop = false) {
         if (hardware) {
             const mounts = ['-v', root + ':/classroom:ro'];
+            if (desktop) {
+                mounts.push('-e', 'DISPLAY', '-e', 'QT_X11_NO_MITSHM=1', '-v', '/tmp/.X11-unix:/tmp/.X11-unix:ro');
+                const auth = process.env.XAUTHORITY || path.join(os.homedir(), '.Xauthority');
+                if (fs.existsSync(auth)) mounts.push('-v', auth + ':/tmp/.Xauthority:ro', '-e', 'XAUTHORITY=/tmp/.Xauthority');
+            }
             if (folder) mounts.push('-v', folder + ':/lesson', '-w', '/lesson');
             return ['docker', 'run', '--rm', '--init', '--network=host', '--ipc=host',
                 '--user', process.getuid() + ':' + process.getgid(), '-e', 'HOME=/tmp',
@@ -59,14 +71,15 @@ function activate(context) {
                 'use_dashboard:=false', 'command_timeout_s:=0.5'];
         } else if (mode === 'Gazebo practice world') {
             args = ['env', 'GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain), 'ros2', 'launch',
-                path.join(root, 'sim/classroom.launch.py')];
+                path.join(root, 'sim/classroom.launch.py'), 'desktop:=false'];
         }
         if (backend) throw new Error('Terminate the current FOSSBot connection task before switching.');
-        panel?.dispose();
+        viewers.close();
         target = undefined;
         if (args) backend = await task('Connection', runtime(args, null, hardware, domain));
         if (backend) output.appendLine('Started ' + backend.task.name);
         target = { hardware, domain, mode };
+        viewers.start(target);
         vscode.window.showInformationMessage(mode + ' selected (ROS domain ' + domain + ').');
     }
 
@@ -82,7 +95,6 @@ function activate(context) {
         await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
         const file = path.join(root, 'examples/navigation.py');
         await vscode.window.showTextDocument(vscode.Uri.file(file), vscode.ViewColumn.One);
-        await vscode.commands.executeCommand('fossbotClassroom.preview');
         lesson = await task('Navigation demo', runtime(['/usr/bin/python3', '-u', file], null, false, target.domain));
     });
 
@@ -103,56 +115,13 @@ function activate(context) {
         lesson = await task('Python lesson', runtime(['/usr/bin/python3', '-u', file], folder, hardware, domain), folder);
     });
     context.subscriptions.push(vscode.tasks.onDidEndTask(({ execution }) => {
-        if (execution === backend) { backend = target = undefined; panel?.dispose(); lesson?.terminate(); }
+        if (execution === backend) { backend = target = undefined; viewers.close(); lesson?.terminate(); }
         if (execution === lesson) lesson = undefined;
     }));
 
-    command('fossbotClassroom.preview', () => {
-        const { hardware, domain, mode } = selected();
-        if (panel) return panel.reveal();
-        panel = vscode.window.createWebviewPanel('fossbotClassroom.preview', 'FOSSBot · ' + mode,
-            vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
-        const view = panel;
-        const nonce = randomUUID();
-        const snapshot = {};
-        view.webview.onDidReceiveMessage(message => {
-            if (message === 'ready') view.webview.postMessage(snapshot);
-        });
-        view.webview.html = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
-            <style>img{display:block;max-width:100%;max-height:36vh} #map{width:min(320px,100%,36vh);image-rendering:pixelated} h2{font-size:1.1em}</style>
-            <h2>Localization</h2><p id="pose">Waiting for odometry…</p>
-            <h2>Camera</h2><img id="camera" alt="Waiting for camera…">
-            <h2>Occupancy map</h2><img id="map" alt="Waiting for /map from SLAM or a map server…">
-            <script nonce="${nonce}">addEventListener('message', ({data}) => {
-                for (const key of ['map','camera']) if (data[key]) document.getElementById(key).src = data[key];
-                if (data.pose) {
-                    const {frame,x,y,yaw} = data.pose;
-                    document.getElementById('pose').textContent = frame + ' · x ' + x.toFixed(2) + ' m · y ' + y.toFixed(2) + ' m · yaw ' + yaw.toFixed(2) + ' rad';
-                }
-            }); acquireVsCodeApi().postMessage('ready')</script>`;
-        const script = hardware ? '/classroom/sdk/preview.py' : path.join(root, 'sdk/preview.py');
-        const [bin, ...args] = runtime(['/usr/bin/python3', script], null, hardware, domain);
-        const child = spawn(bin, args);
-        readline.createInterface({ input: child.stdout }).on('line', line => {
-            try {
-                const update = JSON.parse(line);
-                Object.assign(snapshot, update);
-                view.webview.postMessage(update);
-            }
-            catch { output.appendLine(line); }
-        });
-        child.stderr.on('data', data => output.append(data.toString()));
-        child.on('error', e => output.appendLine(e.message));
-        child.on('close', () => {
-            if (panel === view) {
-                view.dispose();
-                vscode.window.showErrorMessage('Preview stopped. See FOSSBot Classroom in Output.');
-            }
-        });
-        view.onDidDispose(() => { panel = undefined; child.kill(); });
-        context.subscriptions.push(view);
-    });
-    context.subscriptions.push({ dispose() { lesson?.terminate(); backend?.terminate(); } });
+    command('fossbotClassroom.views', () => viewers.choose(() => target));
+    command('fossbotClassroom.preview', () => viewers.choose(() => target));
+    context.subscriptions.push({ dispose() { viewers.close(); lesson?.terminate(); backend?.terminate(); } });
 }
 
 module.exports = { activate };

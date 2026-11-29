@@ -3,10 +3,11 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "engines": { "vscode": "^1.80.0" },
   "categories": ["Education"],
+  "activationEvents": ["onStartupFinished"],
   "main": "./extension.js",
   "scripts": { "vscode:prepublish": "node bundle-description.js" },
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
@@ -15,6 +16,7 @@
       { "type": "fossbotClassroom", "required": ["name"], "properties": { "name": { "type": "string" } } }
     ],
     "commands": [
+      { "command": "fossbotClassroom.views", "title": "FOSSBot: Choose Views" },
       { "command": "fossbotClassroom.demo", "title": "FOSSBot: Start Gazebo Navigation Demo" },
       { "command": "fossbotClassroom.connect", "title": "FOSSBot: Select Connection" },
       { "command": "fossbotClassroom.run", "title": "FOSSBot: Run Python Lesson" },

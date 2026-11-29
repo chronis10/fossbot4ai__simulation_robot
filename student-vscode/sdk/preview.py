@@ -1,4 +1,5 @@
-"""Stream camera, map and odometry updates to the VS Code panel."""
+"""Stream one selected ROS topic to its classroom view."""
+import argparse
 import base64
 import json
 import math
@@ -9,7 +10,7 @@ import numpy as np
 from rclpy.time import Time
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, Imu, JointState, LaserScan
 
 from fossbot import Robot, pose_of, yaw_of
 
@@ -25,17 +26,58 @@ def image_uri(image, extension, mime):
     return f"data:image/{mime};base64," + base64.b64encode(data).decode("ascii")
 
 
+def lidar_image(scan):
+    """Render the scan in its published frame. +X is up and +Y is left."""
+    center = 200
+    canvas = np.full((401, 401, 3), 32, dtype=np.uint8)
+    radius = min(scan.range_max, 8.0)
+    if not math.isfinite(radius) or radius <= 0:
+        raise ValueError("Invalid lidar range")
+    scale = 185 / radius
+    for metres in range(1, math.floor(radius) + 1):
+        cv2.circle(canvas, (center, center), round(metres * scale), (72, 72, 72), 1)
+    cv2.arrowedLine(canvas, (center, center), (center, center - 12), (255, 180, 50), 2)
+    for i, distance in enumerate(scan.ranges):
+        if scan.range_min <= distance <= radius:
+            angle = scan.angle_min + i * scan.angle_increment
+            x = center - round(distance * scale * math.sin(angle))
+            y = center - round(distance * scale * math.cos(angle))
+            cv2.circle(canvas, (x, y), 2, (120, 235, 100), -1)
+    return canvas
+
+
+def vector(v):
+    return f"x {v.x:.3f}   y {v.y:.3f}   z {v.z:.3f}"
+
+
+def wheel_feedback(msg):
+    lines = []
+    for i, name in enumerate(msg.name):
+        position = f"{msg.position[i]:.3f} rad" if i < len(msg.position) else "—"
+        velocity = f"{msg.velocity[i]:.3f} rad/s" if i < len(msg.velocity) else "—"
+        lines.append(f"{name}   {position}   {velocity}")
+    return "\n".join(lines)
+
+
 def main():
+    topics = {
+        "camera": (Image, "/camera/image_raw", qos_profile_sensor_data),
+        "pose": (Odometry, "/odom", qos_profile_sensor_data),
+        "lidar": (LaserScan, "/scan", qos_profile_sensor_data),
+        "imu": (Imu, "/imu/data_raw", qos_profile_sensor_data),
+        "encoders": (JointState, "/joint_states", qos_profile_sensor_data),
+        "map": (OccupancyGrid, "/map", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)),
+    }
+    parser = argparse.ArgumentParser()
+    parser.add_argument("view", choices=topics)
+    key = parser.parse_args().view
     with Robot() as robot:
         pending = {}
         map_image = None
         last_marker = None
 
-        def subscribe(kind, topic, key, qos):
-            robot.node.create_subscription(kind, topic, lambda msg: pending.update({key: msg}), qos)
-        subscribe(Image, "/camera/image_raw", "camera", qos_profile_sensor_data)
-        subscribe(Odometry, "/odom", "pose", qos_profile_sensor_data)
-        subscribe(OccupancyGrid, "/map", "map", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        kind, topic, qos = topics[key]
+        robot.node.create_subscription(kind, topic, lambda msg: pending.update({key: msg}), qos)
         while robot.context.ok():
             deadline = time.monotonic() + 0.3
             while time.monotonic() < deadline:
@@ -44,6 +86,16 @@ def main():
             if "pose" in pending:
                 msg = pending.pop("pose")
                 update["pose"] = dict(frame=msg.header.frame_id, **pose_of(msg.pose.pose)._asdict())
+            if "imu" in pending:
+                msg = pending.pop("imu")
+                update["text"] = (f"Acceleration (m/s²)\n{vector(msg.linear_acceleration)}\n\n"
+                                  f"Angular velocity (rad/s)\n{vector(msg.angular_velocity)}")
+            if "encoders" in pending:
+                update["text"] = wheel_feedback(pending.pop("encoders"))
+            if "lidar" in pending:
+                scan = pending.pop("lidar")
+                update["lidar"] = image_uri(lidar_image(scan), ".png", "png")
+                update["text"] = f"{scan.header.frame_id} · +X up · 1 m rings"
             if "camera" in pending:
                 frame = robot.converter.imgmsg_to_cv2(pending.pop("camera"), "bgr8")
                 update["camera"] = image_uri(frame, ".jpg", "jpeg")
@@ -73,7 +125,8 @@ def main():
                     cv2.arrowedLine(overlay, (col, row), tip, (180, 80, 0), 1, tipLength=0.5)
                     update["map"] = image_uri(overlay, ".png", "png")
                     last_marker = marker
-            print(json.dumps(update), flush=True)
+            if update:
+                print(json.dumps(update, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":
