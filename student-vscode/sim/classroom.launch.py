@@ -6,7 +6,7 @@ import xacro
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -39,13 +39,10 @@ def generate_launch_description():
         Node(package="gazebo_ros", executable="spawn_entity.py",
              arguments=["-entity", "fossbot", "-topic", "/robot_description", "-z", "0.023"]),
         Node(package="nav2_map_server", executable="map_server", name="map_server",
-             parameters=[{"use_sim_time": True, "yaml_filename": str(folder / "classroom.yaml")}]),
-        # Let the map server advertise its lifecycle services before autostart.
-        TimerAction(period=2.0, actions=[
-            Node(package="nav2_lifecycle_manager", executable="lifecycle_manager",
-                 name="classroom_map_manager", parameters=[{"autostart": True,
-                 "use_sim_time": True, "node_names": ["map_server"]}]),
-        ]),
+             parameters=[{"use_sim_time": True, "topic_name": "/classroom/base_map",
+                          "yaml_filename": str(folder / "classroom.yaml")}]),
+        ExecuteProcess(cmd=["/usr/bin/python3", str(folder / "classroom_map.py"),
+                            "--ros-args", "-p", "use_sim_time:=true"], output="screen"),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(str(nav_launch / "navigation_launch.py")),
                                  launch_arguments={"use_sim_time": "true", "autostart": "true",
                                                    "params_file": nav_params}.items()),

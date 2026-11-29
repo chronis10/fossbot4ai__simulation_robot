@@ -11,7 +11,25 @@ function activate(context) {
     context.subscriptions.push(output);
     let target, backend, lesson;
     const viewers = createViews(context, output, runtime);
-    registerControls(context, viewers, () => target);
+    let doc, activeFile, stopping = false, lastStatus = 'Ready to start the navigation demo.';
+    const pids = new Map();
+    const refresh = registerControls(context, viewers, () => target, () => ({
+        running: Boolean(activeFile), stopping,
+        status: activeFile ? (stopping ? 'Stopping ' : 'Running ') + activeFile : lastStatus,
+        canRun: Boolean(target && doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri)),
+    }));
+    function currentEditor(editor) {
+        if (editor) doc = editor.document.languageId === 'python' ? editor.document : undefined;
+        refresh();
+    }
+    currentEditor(vscode.window.activeTextEditor);
+    context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(currentEditor));
+    context.subscriptions.push(vscode.tasks.onDidStartTaskProcess(e => pids.set(e.execution, e.processId)));
+    context.subscriptions.push(vscode.tasks.onDidEndTaskProcess(e => {
+        pids.delete(e.execution);
+        if (e.execution === lesson) lastStatus = stopping ? 'Stopped ' + activeFile :
+            (e.exitCode === 0 ? 'Finished ' : 'Exited ' + e.exitCode + ' · ') + activeFile;
+    }));
     const viewButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
     viewButton.text = '$(eye) FOSSBot Views';
     viewButton.tooltip = 'Choose Gazebo, RViz and sensor windows';
@@ -91,6 +109,22 @@ function activate(context) {
     command('fossbotClassroom.connect', async () => connect(await vscode.window.showQuickPick(
         ['Gazebo practice world', 'Existing Gazebo simulation', 'Physical robot'])));
 
+    async function startScript(name, file, folder) {
+        if (activeFile) throw new Error('A script is already running.');
+        activeFile = path.basename(file);
+        lastStatus = 'Ready.';
+        refresh();
+        try {
+            lesson = await task(name, runtime(['/usr/bin/python3', '-u', file], folder,
+                target.hardware, target.domain), folder);
+        } catch (error) {
+            activeFile = undefined;
+            lastStatus = 'Could not start the script.';
+            refresh();
+            throw error;
+        }
+    }
+
     command('fossbotClassroom.demo', async () => {
         if (lesson) throw new Error('A lesson is already running.');
         if (target && target.mode !== 'Gazebo practice world')
@@ -98,7 +132,7 @@ function activate(context) {
         if (!target) await connect('Gazebo practice world');
         const file = path.join(root, 'examples/navigation.py');
         await vscode.window.showTextDocument(vscode.Uri.file(file), vscode.ViewColumn.One);
-        lesson = await task('Navigation demo', runtime(['/usr/bin/python3', '-u', file], null, false, target.domain));
+        await startScript('Navigation demo', file, null);
     });
 
     function selected() {
@@ -106,7 +140,18 @@ function activate(context) {
         return target;
     }
 
-    command('fossbotClassroom.stop', () => lesson?.terminate());
+    command('fossbotClassroom.stop', () => {
+        const execution = lesson;
+        if (!execution || stopping) return;
+        stopping = true;
+        refresh();
+        // Give the SDK time to cancel this script's Nav2 goal before task teardown.
+        const pid = pids.get(execution);
+        if (!pid) return execution.terminate();
+        try { process.kill(pid, 'SIGINT'); }
+        catch { return execution.terminate(); }
+        setTimeout(() => { if (lesson === execution) execution.terminate(); }, 5000);
+    });
     command('fossbotClassroom.disconnect', () => {
         lesson?.terminate();
         if (backend) backend.terminate();
@@ -116,17 +161,21 @@ function activate(context) {
     command('fossbotClassroom.run', async () => {
         const { hardware, domain } = selected();
         if (lesson) throw new Error('A lesson is already running.');
-        const doc = vscode.window.activeTextEditor?.document;
+
         const folder = doc && vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath;
         if (!folder || doc.uri.scheme !== 'file' || doc.languageId !== 'python')
             throw new Error('Open a Python file in your lesson folder.');
         if (doc.isDirty && !await doc.save()) return;
         const file = hardware ? path.join('/lesson', path.relative(folder, doc.fileName)) : doc.fileName;
-        lesson = await task('Python lesson', runtime(['/usr/bin/python3', '-u', file], folder, hardware, domain), folder);
+        await startScript('Python lesson', file, folder);
     });
     context.subscriptions.push(vscode.tasks.onDidEndTask(({ execution }) => {
         if (execution === backend) { backend = target = undefined; viewers.close(); lesson?.terminate(); }
-        if (execution === lesson) lesson = undefined;
+        if (execution === lesson) {
+            lesson = activeFile = undefined;
+            stopping = false;
+            refresh();
+        }
     }));
 
     command('fossbotClassroom.views', () => viewers.choose(() => target));

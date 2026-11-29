@@ -7,12 +7,24 @@ Visualization Manager:
     Background Color: 45; 48; 53
   Displays:
     - Class: rviz_default_plugins/Map
-      Name: Classroom map
+      Name: Live occupancy map
       Enabled: true
       Topic:
         Value: /map
         Durability Policy: Transient Local
         Reliability Policy: Reliable
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar returns
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+      Style: Flat Squares
+      Size (m): 0.035
+      Color Transformer: FlatColor
+      Color: 255; 95; 32
+      Decay Time: 0
     - Class: rviz_default_plugins/Path
       Name: Planned route
       Enabled: true

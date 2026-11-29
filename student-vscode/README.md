@@ -16,7 +16,7 @@ Use **Tasks: Terminate Task** to close the connection before changing targets.
 
 ## Watch the navigation demo
 
-Choose **FOSSBot: Start Gazebo Navigation Demo** in a trusted workspace. It opens the example and your selected views, starts the Humble practice world, and drives a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. Run the command again to replay. Terminate the **Connection** task to close the simulation and its desktop viewers.
+Choose **FOSSBot: Start Gazebo Navigation Demo** in a trusted workspace. It opens the example and your selected views, starts the Humble practice world, and drives a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Script section on the left shows the active filename and a **Stop running script** button. After completion or cancellation the start buttons return. Run the demo again to replay. Terminate the **Connection** task to close the simulation and its desktop viewers.
 
 ## First lesson
 
@@ -31,7 +31,7 @@ with Robot() as robot:
     robot.navigate(0.65, 0.0)
 ```
 
-The practice robot starts at the map origin, facing a wall about 1.45 m away. The provided map covers a 6 m square. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
+The practice robot starts at the map origin, facing a wall about 1.45 m away. The Nav2 map server starts automatically and provides the 6 m reference grid on /classroom/base_map. The demo publishes the live grid on /map, starting with a surveyed area at the origin and a known wall. Gray cells outside that area start unexplored. Scans update the grid by clearing cells along lidar rays and marking their endpoints using the simulated robot pose. RViz overlays the latest scan points in orange. RViz and the docked map view both follow these updates. The reference map on disk is preserved for the next lesson. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
 
 ## Python interface
 
@@ -60,7 +60,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.5.0.vsix
+code --install-extension fossbot-classroom-0.6.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

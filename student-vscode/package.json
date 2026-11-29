@@ -3,7 +3,7 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "engines": { "vscode": "^1.145.0" },
   "categories": ["Education"],
@@ -17,7 +17,7 @@
       "secondarySidebar": [{ "id": "fossbot-monitor", "title": "FOSSBot Sensors", "icon": "robot.svg" }]
     },
     "views": {
-      "fossbot-tools": [{ "id": "fossbotClassroom.controls", "name": "Classroom tools" }],
+      "fossbot-tools": [{ "id": "fossbotClassroom.controls", "name": "Classroom tools", "type": "webview" }],
       "fossbot-monitor": [{ "id": "fossbotClassroom.sensors", "name": "Live sensors", "type": "webview" }]
     },
     "taskDefinitions": [

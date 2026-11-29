@@ -7,12 +7,12 @@ from collections import namedtuple
 import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import Twist
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.action import ActionClient
 from rclpy.context import Context
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Image, Imu, JointState, LaserScan, Range
 from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
@@ -163,6 +163,17 @@ class Robot:
             publisher, kind = self.last_drive
             publisher.publish(kind())
             self.last_drive = None
+
+    def wait_for_map(self):
+        """Wait until the map publisher has supplied a grid for navigation."""
+        received = []
+        subscription = self.node.create_subscription(
+            OccupancyGrid, "/map", received.append,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        try:
+            self._wait(lambda: bool(received), "/map")
+        finally:
+            self.node.destroy_subscription(subscription)
 
     def wait_for_navigation(self):
         """Wait for the Nav2 navigator to finish its lifecycle startup."""

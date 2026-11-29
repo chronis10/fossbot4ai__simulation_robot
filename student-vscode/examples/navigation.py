@@ -11,10 +11,14 @@ waypoints = [
     (0.0, 0.0, 0.0),
 ]
 
-with Robot(timeout=60) as robot:
-    print("Waiting for Gazebo and Nav2…")
-    robot.wait_for_navigation()
-    for x, y, heading in waypoints:
-        print(f"Navigating to ({x:.2f}, {y:.2f})")
-        robot.navigate(x, y, heading, timeout=100)
-    print("Lap complete")
+try:
+    with Robot(timeout=60) as robot:
+        print("Waiting for Gazebo and Nav2…")
+        robot.wait_for_map()
+        robot.wait_for_navigation()
+        for x, y, heading in waypoints:
+            print(f"Navigating to ({x:.2f}, {y:.2f})")
+            robot.navigate(x, y, heading, timeout=100)
+        print("Lap complete")
+except KeyboardInterrupt:
+    print("Navigation stopped.")

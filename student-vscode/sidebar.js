@@ -1,50 +1,62 @@
 const vscode = require('vscode');
 const { randomUUID } = require('crypto');
 
-const actions = [
-    ['connect', 'Select connection', 'plug'],
-    ['demo', 'Run navigation demo', 'play-circle'],
-    ['run', 'Run Python lesson', 'run'],
-    ['stop', 'Stop lesson', 'debug-stop'],
-    ['disconnect', 'Disconnect', 'debug-disconnect'],
-];
-
-function registerControls(context, viewers, getTarget) {
-    const refresh = new vscode.EventEmitter();
-    const provider = {
-        onDidChangeTreeData: refresh.event,
-        getChildren() {
-            return [...actions.map(([id, label, icon]) => ({ id, label, icon })),
-                ...viewers.options(getTarget()).map(option => ({ ...option, sensor: true }))];
-        },
-        getTreeItem(entry) {
-            const item = new vscode.TreeItem(entry.label);
-            item.id = entry.id;
-            if (entry.sensor) {
-                item.checkboxState = entry.picked ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked;
-                item.tooltip = entry.description;
-            } else {
-                item.command = { command: 'fossbotClassroom.' + entry.id, title: entry.label };
-                item.iconPath = new vscode.ThemeIcon(entry.icon);
-            }
-            return item;
-        },
-    };
-    const tree = vscode.window.createTreeView('fossbotClassroom.controls', { treeDataProvider: provider });
-    const change = viewers.onChange(() => {
-        tree.description = getTarget()?.mode || 'Disconnected';
-        refresh.fire();
-    });
-    tree.description = 'Disconnected';
-    context.subscriptions.push(tree, refresh, change, tree.onDidChangeCheckboxState(async event => {
-        const target = getTarget();
-        const selected = new Set(viewers.options(target).filter(o => o.picked).map(o => o.id));
-        for (const [item, state] of event.items) {
-            if (state === vscode.TreeItemCheckboxState.Checked) selected.add(item.id);
-            else selected.delete(item.id);
+function registerControls(context, viewers, getTarget, getScript) {
+    let panel;
+    function refresh() {
+        panel?.webview.postMessage({
+            target: getTarget()?.mode || '',
+            ...getScript(),
+            options: viewers.options(getTarget()),
+        });
+    }
+    context.subscriptions.push(viewers.onChange(refresh));
+    context.subscriptions.push(vscode.window.registerWebviewViewProvider('fossbotClassroom.controls', {
+        resolveWebviewView(view) {
+            panel = view;
+            view.onDidDispose(() => { if (panel === view) panel = undefined; });
+            view.webview.options = { enableScripts: true, localResourceRoots: [] };
+            view.webview.onDidReceiveMessage(async message => {
+                if (message === 'ready') return refresh();
+                if (['connect','disconnect','run','stop','demo'].includes(message))
+                    return vscode.commands.executeCommand('fossbotClassroom.' + message);
+                const target = getTarget();
+                const options = viewers.options(target);
+                if (!options.some(item => item.id === message?.id)) return;
+                const keys = options.filter(item => item.id === message.id ? message.checked : item.picked);
+                await viewers.select(keys.map(item => item.id), target);
+            });
+            const nonce = randomUUID();
+            view.webview.html = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
+                <style>
+                body{padding:8px 12px;color:var(--vscode-foreground)}h3{margin:16px 0 6px;font-size:13px}
+                p{margin:5px 0 9px;overflow-wrap:anywhere}button{font:inherit;width:100%;padding:6px;margin:3px 0;border:0;color:var(--vscode-button-foreground);background:var(--vscode-button-background);cursor:pointer}
+                button:disabled{opacity:.55;cursor:default}.secondary{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}
+                #stop{font-weight:bold;border:1px solid var(--vscode-errorForeground)}label{display:block;padding:3px 0}input{vertical-align:middle}
+                </style><h3>Script</h3><p id="status" aria-live="polite"></p>
+                <button id="run">▶ Run current Python file</button><button id="demo">▶ Start navigation demo</button><button id="stop" hidden>■ Stop running script</button>
+                <h3>Connection</h3><p id="target"></p><button class="secondary" id="connect">Select connection</button><button class="secondary" id="disconnect">Disconnect</button>
+                <h3>Views</h3><div id="views"></div>
+                <script nonce="${nonce}">const api=acquireVsCodeApi(), el=id=>document.getElementById(id);
+                for(const id of ['run','demo','stop','connect','disconnect'])el(id).onclick=()=>api.postMessage(id);
+                addEventListener('message',({data:d})=>{
+                    el('status').textContent=d.status;
+                    el('target').textContent=d.target || 'Disconnected';
+                    el('stop').hidden=!d.running;el('stop').disabled=d.stopping;
+                    el('run').hidden=el('demo').hidden=d.running;
+                    el('run').disabled=!d.canRun;el('demo').disabled=d.target && d.target!=='Gazebo practice world';
+                    el('disconnect').hidden=!d.target;el('connect').hidden=!!d.target;
+                    const rows=el('views');rows.replaceChildren();
+                    for(const item of d.options){
+                        const label=document.createElement('label'),box=document.createElement('input');
+                        box.type='checkbox';box.checked=item.picked;label.title=item.description;
+                        box.onchange=()=>api.postMessage({id:item.id,checked:box.checked});
+                        label.append(box,' '+item.label);rows.append(label);
+                    }
+                });api.postMessage('ready');</script>`;
         }
-        await viewers.select([...selected], target);
-    }));
+    }, {webviewOptions:{retainContextWhenHidden:true}}));
+    return refresh;
 }
 
 function registerMonitor(context, views) {
