@@ -2,6 +2,7 @@ const vscode = require('vscode');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { registerControls } = require('./sidebar');
 const { createViews } = require('./views');
 
 function activate(context) {
@@ -10,6 +11,7 @@ function activate(context) {
     context.subscriptions.push(output);
     let target, backend, lesson;
     const viewers = createViews(context, output, runtime);
+    registerControls(context, viewers, () => target);
     const viewButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
     viewButton.text = '$(eye) FOSSBot Views';
     viewButton.tooltip = 'Choose Gazebo, RViz and sensor windows';
@@ -80,6 +82,9 @@ function activate(context) {
         if (backend) output.appendLine('Started ' + backend.task.name);
         target = { hardware, domain, mode };
         viewers.start(target);
+        await vscode.commands.executeCommand('fossbotClassroom.controls.focus');
+        if (viewers.options(target).some(item => item.picked && !['gazebo', 'rviz'].includes(item.id)))
+            await vscode.commands.executeCommand('fossbotClassroom.sensors.focus');
         vscode.window.showInformationMessage(mode + ' selected (ROS domain ' + domain + ').');
     }
 
@@ -91,8 +96,6 @@ function activate(context) {
         if (target && target.mode !== 'Gazebo practice world')
             throw new Error('Select the Gazebo practice world before running its demo.');
         if (!target) await connect('Gazebo practice world');
-        await vscode.commands.executeCommand('workbench.action.closeSidebar');
-        await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
         const file = path.join(root, 'examples/navigation.py');
         await vscode.window.showTextDocument(vscode.Uri.file(file), vscode.ViewColumn.One);
         lesson = await task('Navigation demo', runtime(['/usr/bin/python3', '-u', file], null, false, target.domain));
@@ -102,6 +105,13 @@ function activate(context) {
         if (!target) throw new Error('Use FOSSBot: Select Connection first.');
         return target;
     }
+
+    command('fossbotClassroom.stop', () => lesson?.terminate());
+    command('fossbotClassroom.disconnect', () => {
+        lesson?.terminate();
+        if (backend) backend.terminate();
+        else { target = undefined; viewers.close(); }
+    });
 
     command('fossbotClassroom.run', async () => {
         const { hardware, domain } = selected();

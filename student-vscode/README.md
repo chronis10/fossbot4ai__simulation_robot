@@ -10,7 +10,7 @@ Open a folder containing your Python lessons in VS Code on Linux. Open the comma
 
 The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Click **FOSSBot Views** in the status bar or run **FOSSBot: Choose Views**. Check the windows you want and press Enter. Before connecting, this saves your startup selection for the workspace. During a lesson, it opens or closes the selected views immediately. Leaving all boxes clear runs the lesson with no viewers.
 
-Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Camera, lidar, occupancy map, localization, IMU, and wheel encoders each open in their own VS Code tab. Drag tabs into separate editor groups to watch several side by side. Lidar rings are spaced one metre apart and +X in the scan frame points up. The map arrow tracks the robot when its transform is available. Closing a sensor tab stops its reader.
+Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar shows up to three feeds per row. Drag the sidebar divider to give the images more room. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
 
 Use **Tasks: Terminate Task** to close the connection before changing targets.
 
@@ -60,7 +60,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.4.0.vsix
+code --install-extension fossbot-classroom-0.5.0.vsix
 ```
 
 To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
