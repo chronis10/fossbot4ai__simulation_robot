@@ -2,6 +2,7 @@
 <robot name="fossbot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
 <xacro:arg name="description_dir" default="$(find fossbot_description)" />
+<xacro:arg name="classroom_physics" default="false"/>
 <xacro:include filename="$(arg description_dir)/urdf/materials.xacro" />
 <!-- <xacro:include filename="$(arg description_dir)/urdf/fossbot_educational_gazebo.trans" /> -->
 <!-- gazebo plugins intentionally omitted: on the real robot the hardware
@@ -100,7 +101,8 @@
 
 <link name="wheel_v4__1__1">
   <inertial>
-    <origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/>
+    <xacro:if value="$(arg classroom_physics)"><origin xyz="0.0154 0 0"/></xacro:if>
+    <xacro:unless value="$(arg classroom_physics)"><origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/></xacro:unless>
     <mass value="0.0827"/>
     <inertia ixx="0.0001" iyy="0.0001" izz="0.0001" ixy="0.0" iyz="0.0" ixz="0.0"/>
   </inertial>
@@ -112,16 +114,23 @@
     <material name="black"/>
   </visual>
   <collision>
-    <origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
+    <xacro:if value="$(arg classroom_physics)">
+      <origin xyz="0.0154 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.03524" length="0.0308"/></geometry>
+    </xacro:if>
+    <xacro:unless value="$(arg classroom_physics)">
+      <origin xyz="-0.077848 0.03176 -0.01476" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(arg description_dir)/meshes/wheel_v4__1__1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </xacro:unless>
   </collision>
 </link>
 
 <link name="wheel_v4_1">
   <inertial>
-    <origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/>
+    <xacro:if value="$(arg classroom_physics)"><origin xyz="-0.0154 0 0"/></xacro:if>
+    <xacro:unless value="$(arg classroom_physics)"><origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/></xacro:unless>
     <mass value="0.0827"/>
     <inertia ixx="0.0001" iyy="0.0001" izz="0.0001" ixy="0.0" iyz="0.0" ixz="0.0"/>
   </inertial>
@@ -133,10 +142,16 @@
     <material name="black"/>
   </visual>
   <collision>
-    <origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
+    <xacro:if value="$(arg classroom_physics)">
+      <origin xyz="-0.0154 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.03524" length="0.0308"/></geometry>
+    </xacro:if>
+    <xacro:unless value="$(arg classroom_physics)">
+      <origin xyz="0.078037 0.03176 -0.01476" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(arg description_dir)/meshes/wheel_v4_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </xacro:unless>
   </collision>
 </link>
 
@@ -272,7 +287,8 @@
   <parent link="base_link"/>
   <child link="wheel_v4__1__1"/>
   <axis xyz="0.999996 0.00298 -0.0"/>
-  <dynamics damping="0.5" friction="0.2"/>
+  <xacro:if value="$(arg classroom_physics)"><dynamics damping="0.002" friction="0"/></xacro:if>
+  <xacro:unless value="$(arg classroom_physics)"><dynamics damping="0.5" friction="0.2"/></xacro:unless>
 </joint>
 
 <joint name="Revolute 21" type="continuous">
@@ -280,7 +296,8 @@
   <parent link="base_link"/>
   <child link="wheel_v4_1"/>
   <axis xyz="0.999996 -0.00298 0.0"/>
-  <dynamics damping="0.5" friction="0.2"/>
+  <xacro:if value="$(arg classroom_physics)"><dynamics damping="0.002" friction="0"/></xacro:if>
+  <xacro:unless value="$(arg classroom_physics)"><dynamics damping="0.5" friction="0.2"/></xacro:unless>
 </joint>
 
 <joint name="Rigid 22" type="fixed">

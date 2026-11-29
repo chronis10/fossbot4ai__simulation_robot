@@ -15,6 +15,12 @@
   <xacro:paint link="lidar" color="Black"/>
   <xacro:paint link="camera_link" color="Green"/>
 
+  <!-- Allow a small resting contact patch on the tyres. -->
+  <xacro:macro name="tyre_contact" params="link">
+    <gazebo reference="${link}"><minDepth>0.0005</minDepth><maxVel>0.05</maxVel>
+      <kp>100000</kp><kd>10</kd></gazebo>
+  </xacro:macro>
+  <xacro:tyre_contact link="wheel_v4_1"/><xacro:tyre_contact link="wheel_v4__1__1"/>
   <gazebo reference="caster"><mu1>0</mu1><mu2>0</mu2></gazebo>
   <gazebo reference="lidar_scan_frame">
     <sensor name="lidar" type="gpu_ray">

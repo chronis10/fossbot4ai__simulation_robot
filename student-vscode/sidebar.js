@@ -7,6 +7,7 @@ function registerControls(context, viewers, getTarget, getScript) {
     function refresh() {
         panel?.webview.postMessage({
             target: getTarget()?.world ? vscode.workspace.asRelativePath(getTarget().world) : getTarget()?.mode || '',
+            canPreview: viewers.canPreview(getTarget()), previewActive: viewers.previewActive,
             ...getScript(),
             options: viewers.options(getTarget()),
         });
@@ -19,6 +20,7 @@ function registerControls(context, viewers, getTarget, getScript) {
             view.webview.options = { enableScripts: true, localResourceRoots: [] };
             view.webview.onDidReceiveMessage(async message => {
                 if (message === 'ready') return refresh();
+                if (message === 'sensorPreview') return viewers.togglePreview(getTarget());
                 if (['connect','disconnect','run','stop'].includes(message))
                     return vscode.commands.executeCommand('fossbotClassroom.' + message);
                 const target = getTarget();
@@ -37,11 +39,15 @@ function registerControls(context, viewers, getTarget, getScript) {
                 </style><h3>Script</h3><p id="status" aria-live="polite"></p>
                 <button id="run">▶ Run current Python file</button><button id="stop" hidden>■ Stop running script</button>
                 <h3>Connection</h3><p id="target"></p><button class="secondary" id="connect">Select connection</button><button class="secondary" id="disconnect">Disconnect</button>
+                <button class="secondary" id="sensorPreview" hidden></button>
                 <h3>Views</h3><div id="views"></div>
                 <script nonce="${nonce}">const api=acquireVsCodeApi(), el=id=>document.getElementById(id);
-                for(const id of ['run','stop','connect','disconnect'])el(id).onclick=()=>api.postMessage(id);
+                for(const id of ['run','stop','connect','disconnect','sensorPreview'])el(id).onclick=()=>api.postMessage(id);
                 addEventListener('message',({data:d})=>{
                     el('status').textContent=d.status;
+                    el('sensorPreview').hidden=!d.canPreview;
+                    el('sensorPreview').textContent=d.previewActive ? 'Hide sensor preview in Gazebo' : 'Show sensor preview in Gazebo';
+                    el('sensorPreview').setAttribute('aria-pressed', String(d.previewActive));
                     el('target').textContent=d.target || 'Disconnected';
                     el('stop').hidden=!d.running;el('stop').disabled=d.stopping;
                     el('run').hidden=d.running;

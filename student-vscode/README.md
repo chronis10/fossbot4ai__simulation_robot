@@ -75,16 +75,20 @@ Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with
 | Light and sound | Read relative scene brightness with `get_light_sensor()` (0–1023). The light slider scales this reading. The sound slider supplies `get_noise_detection()` (0–100 percent) for repeatable classroom experiments. |
 | HAT controls | Hold SW1, SW2 or SW3 with the mouse, Space or Enter. Read with `is_button_pressed(1)` through `is_button_pressed(3)`. Use `set_rgb(red, green, blue)` with integer channels 0–255 for the LED swatch. Use `write_oled(text)` for the text display (up to 168 characters, including newlines). |
 
-The perimeter and floor probes use nominal Platform mounting positions and sample the Gazebo world. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
+With a classroom simulation connected, click **Show sensor preview in Gazebo** under Connection. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor preview in Gazebo** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
+
+The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the gray block at the front is ultrasonic. Yellow marks the LDR and black marks the microphone. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
 
 ## Install from source
+
+Build on the target Linux architecture with the Gazebo Classic 11, OGRE 1.x and Qt 5 development headers, pkg-config and a C++ compiler. The VSIX bundles the native viewer plugin, so students on that architecture can use the installed extension directly.
 
 From the repository root, run:
 
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.8.0.vsix
+code --install-extension fossbot-classroom-0.9.0.vsix
 ```
 
-To try the extension directly from a checkout without packaging, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
+To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

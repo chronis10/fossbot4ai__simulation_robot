@@ -2,3 +2,4 @@
 **/*.pyc
 *.vsix
 bundle-description.js
+test/**

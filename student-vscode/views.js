@@ -1,5 +1,7 @@
 const vscode = require('vscode');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 const { spawn } = require('child_process');
 const readline = require('readline');
 const { registerMonitor } = require('./sidebar');
@@ -32,6 +34,12 @@ function createViews(context, output, runtime) {
     const script = path.join(root, 'sdk/preview.py');
     const configFile = path.join(root, 'sim/classroom.rviz');
 
+    const previewPlugin = path.join(root, 'sim', 'classroom-preview-' + os.machine() + '.so');
+    let gazeboInput, previewActive = false;
+    function canPreview(target) {
+        return Boolean(process.env.DISPLAY && target && !target.hardware);
+    }
+
     function available(key, target) {
         if (target?.hardware && ['gazebo', 'proximity', 'floor', 'environment', 'hat'].includes(key)) return false;
         return !['gazebo', 'rviz'].includes(key) || Boolean(process.env.DISPLAY);
@@ -44,6 +52,8 @@ function createViews(context, output, runtime) {
         let args;
         if (key === 'gazebo') {
             args = ['gzclient'];
+            if (canPreview(target) && fs.existsSync(previewPlugin))
+                args.push('--gui-client-plugin', previewPlugin);
             if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
                 if (target.world) {
                     const directory = path.dirname(target.world);
@@ -64,11 +74,16 @@ function createViews(context, output, runtime) {
             if (open.get(key) !== close) return;
             open.delete(key);
             inputs.delete(key);
+            if (key === 'gazebo') { gazeboInput = undefined; previewActive = false; }
             if (!desktop) monitor.remove(key);
             changed.fire();
             child.kill();
         }
         open.set(key, close);
+        if (key === 'gazebo' && canPreview(target)) {
+            gazeboInput = child.stdin;
+            gazeboInput.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
+        }
         if (!hardware && ['environment', 'hat'].includes(key)) {
             inputs.set(key, child.stdin);
             child.stdin.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
@@ -115,7 +130,20 @@ function createViews(context, output, runtime) {
         }
     }
     return {
-        options, select, onChange: changed.event,
+        options, select, onChange: changed.event, canPreview,
+        get previewActive() { return previewActive; },
+        togglePreview(target) {
+            if (!canPreview(target)) return;
+            if (!fs.existsSync(previewPlugin)) {
+                vscode.window.showErrorMessage('Install the FOSSBot Classroom package built for this PC, or run sh student-vscode/build-preview.sh in the source checkout.');
+                return;
+            }
+            if (!open.has('gazebo')) launch('gazebo', target);
+            if (!gazeboInput?.writable) return;
+            previewActive = !previewActive;
+            gazeboInput.write(previewActive ? '1' : '0');
+            changed.fire();
+        },
         start(target) { apply(saved(), target); changed.fire(); },
         close() { for (const close of open.values()) close(); changed.fire(); },
         async choose(getTarget) {
