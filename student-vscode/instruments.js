@@ -12,10 +12,10 @@ function createInstrument(key, card) {
             reading.textContent = meter.hidden ? 'Out of range' : data.distance.toFixed(1)+' cm';
         };
     }
-    if (key !== 'encoders' && key !== 'imu') return;
+    if (key !== 'encoders') return;
     const canvas = document.createElement('canvas');
     const caption = document.createElement('small');
-    caption.textContent = key === 'imu' ? 'Yaw rate · rad/s' : 'Left (solid) and right (dashed) · rad/s';
+    caption.textContent = 'Left (solid) and right (dashed) · rad/s';
     canvas.setAttribute('aria-label',caption.textContent);
     card.querySelector('pre').before(canvas,caption);
     const history = [];

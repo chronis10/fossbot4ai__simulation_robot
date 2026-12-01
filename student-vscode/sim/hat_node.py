@@ -18,8 +18,8 @@ class SimHat(Node):
         super().__init__('classroom_hat')
         self.cv = CvBridge()
         self.state = dict(ranges={}, floor={}, light=None, light_level=100, noise=0,
-                          buttons=[False] * 3, rgb=[0, 0, 0], oled='')
-        self.button_seen = [0.] * 3
+                          buttons=[False] * 4, rgb=[0, 0, 0], oled='')
+        self.button_seen = [0.] * len(self.state['buttons'])
         self.brightness = None
         self.writer = self.create_publisher(String, '/fossbot/sim/hat/state', 5)
         self.create_subscription(String, '/fossbot/sim/hat/input', self.control, 20)
@@ -57,7 +57,7 @@ class SimHat(Node):
             key, value = data['device'], data['value']
             if key in ('light_level', 'noise') and type(value) is int and 0 <= value <= 100:
                 self.state[key] = value
-            elif key == 'button' and type(data.get('number')) is int and 1 <= data['number'] <= 3 and type(value) is bool:
+            elif key == 'button' and type(data.get('number')) is int and 1 <= data['number'] <= len(self.button_seen) and type(value) is bool:
                 i = data['number'] - 1
                 self.state['buttons'][i] = value
                 self.button_seen[i] = time.monotonic()

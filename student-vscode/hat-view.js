@@ -94,14 +94,29 @@ function createHatView(key, card, send) {
         }};
     }
 
-    const led = readout(root, 'RGB LED');
-    const swatch = document.createElement('span');
-    swatch.className = 'led';
-    led.before(swatch);
-    add(root, 'small', 'OLED');
-    const oled = add(root, 'pre');
-    oled.className = 'oled';
+    if (key === 'rgb') {
+        const led = add(root, 'output', 'Waiting…');
+        const swatch = add(root, 'span');
+        swatch.className = 'led';
+        led.before(swatch);
+        return { update(state) {
+            swatch.style.backgroundColor = 'rgb(' + state.rgb.join(',') + ')';
+            led.value = state.rgb.join(', ');
+        }};
+    }
+    if (key === 'oled') {
+        const frame = add(root, 'div');
+        frame.className = 'oled-frame';
+        const screen = add(frame, 'div');
+        screen.className = 'oled';
+        screen.setAttribute('role','region');
+        screen.setAttribute('aria-label','OLED text');
+        return { update(state) {
+            if (screen.textContent !== state.oled) screen.textContent = state.oled;
+        }};
+    }
     const keys = add(root, 'div');
+    keys.className = 'switches';
     const held = new Map();
     const report = (number, value) => send({device: 'button', number, value});
     function hold(number) {
@@ -115,7 +130,7 @@ function createHatView(key, card, send) {
         held.delete(number);
         report(number, false);
     }
-    const buttons = [1, 2, 3].map(number => {
+    const buttons = [1, 2, 3, 4].map(number => {
         const button = add(keys, 'button', 'SW' + number);
         button.disabled = true;
         button.onpointerdown = event => {
@@ -135,12 +150,9 @@ function createHatView(key, card, send) {
     const releaseAll = () => { for (const number of held.keys()) release(number); };
     window.addEventListener('blur', releaseAll);
     return { update(state) {
-        swatch.style.backgroundColor = 'rgb(' + state.rgb.join(',') + ')';
-        led.value = state.rgb.join(', ');
-        oled.textContent = state.oled;
         buttons.forEach((button, i) => {
-            button.disabled = false;
-            button.setAttribute('aria-pressed', String(state.buttons[i]));
+            button.disabled = i >= state.buttons.length;
+            button.setAttribute('aria-pressed', String(state.buttons[i] === true));
         });
     }, dispose() {
         window.removeEventListener('blur', releaseAll);

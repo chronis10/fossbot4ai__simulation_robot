@@ -1,6 +1,8 @@
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
 Visualization Manager:
   Global Options:
     Fixed Frame: map
@@ -55,15 +57,29 @@ Visualization Manager:
         Head Radius: 0.08
       Covariance:
         Value: false
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
   Views:
     Current:
-      Class: rviz_default_plugins/TopDownOrtho
+      Class: rviz_default_plugins/Orbit
       Target Frame: map
-      Scale: 110
-      Angle: 0
-      X: 0
-      Y: 0
+      Distance: 3.2
+      Pitch: 0.78
+      Yaw: 3.35
+      Focal Point:
+        X: 0.35
+        Y: 0.2
+        Z: 0.05
+    Saved:
+      - Class: rviz_default_plugins/TopDownOrtho
+        Name: Overhead map
+        Target Frame: map
+        Scale: 110
+        Angle: 0
+        X: 0
+        Y: 0
 Window Geometry:
   Hide Left Dock: true
-  Width: 780
+  Width: 1000
   Height: 520

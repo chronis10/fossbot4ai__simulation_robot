@@ -31,8 +31,8 @@ def image_uri(image, extension, mime):
     return f"data:image/{mime};base64," + base64.b64encode(data).decode("ascii")
 
 
-def lidar_image(scan):
-    """Render the scan in its published frame. +X is up and +Y is left."""
+def lidar_image(scan, mount):
+    """Project scanner returns into the chassis XY plane, with the nose up."""
     center = 200
     canvas = np.full((401, 401, 3), 32, dtype=np.uint8)
     radius = min(scan.range_max, 8.0)
@@ -42,11 +42,20 @@ def lidar_image(scan):
     for metres in range(1, math.floor(radius) + 1):
         cv2.circle(canvas, (center, center), round(metres * scale), (72, 72, 72), 1)
     cv2.arrowedLine(canvas, (center, center), (center, center - 12), (255, 180, 50), 2)
+    q = mount.rotation
+    # XY columns of the scan-to-chassis rotation, including an inverted scanner.
+    xx, xy = 1 - 2*(q.y*q.y + q.z*q.z), 2*(q.x*q.y - q.z*q.w)
+    yx, yy = 2*(q.x*q.y + q.z*q.w), 1 - 2*(q.x*q.x + q.z*q.z)
     for i, distance in enumerate(scan.ranges):
-        if scan.range_min <= distance <= radius:
+        if math.isfinite(distance) and scan.range_min <= distance <= scan.range_max:
             angle = scan.angle_min + i * scan.angle_increment
-            x = center - round(distance * scale * math.sin(angle))
-            y = center - round(distance * scale * math.cos(angle))
+            sx, sy = distance * math.cos(angle), distance * math.sin(angle)
+            forward = mount.translation.x + xx*sx + xy*sy
+            left = mount.translation.y + yx*sx + yy*sy
+            if math.hypot(forward, left) > radius:
+                continue
+            x = center - round(left * scale)
+            y = center - round(forward * scale)
             cv2.circle(canvas, (x, y), 2, (120, 235, 100), -1)
     return canvas
 
@@ -84,7 +93,7 @@ def main():
         "encoders": (JointState, "/joint_states", qos_profile_sensor_data),
         "map": (OccupancyGrid, "/map", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)),
     }
-    hat_views = ("proximity", "floor", "environment", "hat")
+    hat_views = ("proximity", "floor", "environment", "switches", "oled", "rgb")
     for view in hat_views:
         topics[view] = (String, HAT_STATE, 1)
     parser = argparse.ArgumentParser()
@@ -97,7 +106,7 @@ def main():
         map_image = None
         last_marker = None
 
-        controls = {"environment": ("noise", "light_level"), "hat": ("button",)}
+        controls = {"environment": ("noise", "light_level"), "switches": ("button",)}
         if key in controls:
             queue = SimpleQueue()
             writer = robot.node.create_publisher(String, HAT_INPUT, 20)
@@ -124,7 +133,6 @@ def main():
                 update["maximum"] = msg.max_range * 100
             if "imu" in pending:
                 msg = pending.pop("imu")
-                update["series"] = [msg.angular_velocity.z] if math.isfinite(msg.angular_velocity.z) else []
                 update["text"] = (f"Acceleration (m/s²)\n{vector(msg.linear_acceleration)}\n\n"
                                   f"Angular velocity (rad/s)\n{vector(msg.angular_velocity)}")
             if "encoders" in pending:
@@ -136,8 +144,15 @@ def main():
                     update["series"] = [speeds[name] for name in names]
             if "lidar" in pending:
                 scan = pending.pop("lidar")
-                update["lidar"] = image_uri(lidar_image(scan), ".png", "png")
-                update["text"] = f"{scan.header.frame_id} · +X up · 1 m rings"
+                stamp = Time.from_msg(scan.header.stamp)
+                frame = scan.header.frame_id
+                if frame and robot.tf.can_transform("base_footprint", frame, stamp):
+                    mount = robot.tf.lookup_transform("base_footprint", frame, stamp).transform
+                    update["lidar"] = image_uri(lidar_image(scan, mount), ".png", "png")
+                    update["text"] = "↑ Robot front · 1 m rings"
+                else:
+                    update["lidar"] = None
+                    update["text"] = "Waiting for the scanner position on the robot"
             if "camera" in pending:
                 frame = robot.converter.imgmsg_to_cv2(pending.pop("camera"), "bgr8")
                 update["camera"] = image_uri(frame, ".jpg", "jpeg")

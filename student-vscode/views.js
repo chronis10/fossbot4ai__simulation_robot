@@ -18,7 +18,9 @@ const views = {
     proximity: ['Proximity sensors', 'Front ultrasonic and four perimeter IR sensors'],
     floor: ['Floor IR', 'Three underside distance and line sensors'],
     environment: ['Light and sound', 'LDR and simulated sound level'],
-    hat: ['HAT controls', 'Three buttons, RGB LED and OLED'],
+    switches: ['Switches', 'SW1 through SW4'],
+    oled: ['OLED screen', 'Monochrome text display'],
+    rgb: ['RGB LED', 'LED color and RGB channels'],
     encoders: ['Wheel encoders', '/joint_states'],
 };
 
@@ -42,7 +44,7 @@ function createViews(context, output, runtime) {
     }
 
     function available(key, target) {
-        if (target?.hardware && ['gazebo', 'proximity', 'floor', 'environment', 'hat'].includes(key)) return false;
+        if (target?.hardware && ['gazebo', 'proximity', 'floor', 'environment', 'switches', 'oled', 'rgb'].includes(key)) return false;
         return !['gazebo', 'rviz'].includes(key) || Boolean(process.env.DISPLAY);
     }
 
@@ -85,7 +87,7 @@ function createViews(context, output, runtime) {
             gazeboInput = child.stdin;
             gazeboInput.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
         }
-        if (!hardware && ['environment', 'hat'].includes(key)) {
+        if (!hardware && ['environment', 'switches'].includes(key)) {
             inputs.set(key, child.stdin);
             child.stdin.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
         }
@@ -108,7 +110,8 @@ function createViews(context, output, runtime) {
         });
     }
 
-    const saved = () => context.workspaceState.get('classroomViews', ['camera', 'lidar', 'map']);
+    const saved = () => context.workspaceState.get('classroomViews', ['camera', 'lidar', 'map'])
+        .flatMap(key => key === 'hat' ? ['switches', 'oled', 'rgb'] : [key]);
     function apply(keys, target) {
         for (const [key, close] of open) if (!keys.includes(key)) close();
         for (const key of keys) {

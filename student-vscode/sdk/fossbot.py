@@ -157,9 +157,12 @@ class Robot:
         return self._hat()["noise"]
 
     def is_button_pressed(self, number):
-        if type(number) is not int or not 1 <= number <= 3:
-            raise ValueError("Choose button 1, 2 or 3")
-        return self._hat()["buttons"][number - 1]
+        if type(number) is not int or not 1 <= number <= 4:
+            raise ValueError("Choose a switch from 1 to 4")
+        buttons = self._hat()["buttons"]
+        if number > len(buttons):
+            raise RuntimeError(f"SW{number} is unavailable in this simulator. Reconnect with the updated extension.")
+        return buttons[number - 1]
 
     def _set_hat(self, device, value):
         if self.hat_writer is None:

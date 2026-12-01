@@ -97,7 +97,13 @@ function registerMonitor(context, views, sendInput) {
                 .hat-card input{display:block;width:95%;accent-color:var(--vscode-focusBorder)}
                 .probe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:4px;align-items:center}
                 .led{display:inline-block;border:1px solid currentColor;border-radius:50%;width:1em;height:1em;margin-right:6px;vertical-align:middle}
-                .oled{background:#111;color:#bdf6ff;min-height:2.6em;padding:5px;margin:0 0 4px}
+                .oled-frame{container-type:inline-size;width:min(100%,350px);margin:4px auto 10px}
+                .oled{box-sizing:border-box;aspect-ratio:2/1;overflow:auto;scrollbar-width:thin;padding:3% 5%;
+                    border:3px solid #35424a;border-radius:6px;background:#0b1115;color:#f0f7ff;
+                    font:500 clamp(12px,5.3cqw,19px)/1.04 var(--vscode-editor-font-family,monospace);
+                    letter-spacing:.12em;white-space:pre-wrap;overflow-wrap:anywhere}
+                .switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:5px;margin:5px 0}
+                .hat-card .switches button{margin:0;min-height:32px}
                 .hat-card button{touch-action:none;margin-right:4px;padding:4px 8px;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:1px solid transparent}
                 .hat-card button[aria-pressed=true]{border-color:var(--vscode-focusBorder);background:var(--vscode-button-background)}
                 </style>
@@ -130,7 +136,7 @@ function registerMonitor(context, views, sendInput) {
                         card.querySelector('.heading button').onclick=()=>focusOn(focus===key?undefined:key);
                         card.querySelector('img').alt=definitions[key][0];
                         card.querySelector('small').textContent='Waiting for '+definitions[key][1];
-                        if (['proximity','floor','environment','hat'].includes(key)) {
+                        if (['proximity','floor','environment','switches','oled','rgb'].includes(key)) {
                             hatViews.set(key,createHatView(key,card,command=>api.postMessage({key,command})));
                         }
                         card.instrument=createInstrument(key,card);
@@ -149,6 +155,7 @@ function registerMonitor(context, views, sendInput) {
                         hatViews.get(m.key).update(d.hatState);return;
                     }
                     if(typeof d[m.key]==='string'){img.src=d[m.key];img.hidden=false;}
+                    else if(d[m.key]===null){img.hidden=true;img.removeAttribute('src');}
                     card.querySelector('small').textContent=definitions[m.key][1];
                     const p=d.pose;
                     card.querySelector('pre').textContent=p ? p.frame+' · x '+p.x.toFixed(2)+' m · y '+p.y.toFixed(2)+' m · yaw '+p.yaw.toFixed(2)+' rad' : d.text || '';

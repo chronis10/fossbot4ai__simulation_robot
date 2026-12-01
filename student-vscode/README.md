@@ -15,7 +15,7 @@ On a configured classroom PC, students can start from VS Code without opening a 
 
 The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Click **FOSSBot Views** in the status bar or run **FOSSBot: Choose Views**. Check the windows you want and press Enter. Before connecting, this saves your startup selection for the workspace. During a lesson, it opens or closes the selected views immediately. Leaving all boxes clear runs the lesson with no viewers.
 
-Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar stacks feeds and adds columns as the sidebar widens. Use **Expand** for a single instrument. Drag the sidebar divider to give the images more room. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
+Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar stacks feeds and adds columns as the sidebar widens. Use **Expand** for a single instrument. Drag the sidebar divider to give the images more room. The lidar preview keeps the robot’s nose up. Desktop RViz starts in **Orbit** with **Move Camera** selected. Drag the left mouse button to orbit and tilt, drag the middle button to pan, and scroll to zoom. Select **Overhead map** in the Views panel for the original top-down view. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
 
 Use **Disconnect** before changing targets.
 
@@ -79,7 +79,9 @@ Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with
 | Proximity sensors | Call `get_distance("ultrasonic")` for the forward cone (up to 4 m). Call `get_ir_distance(position)` for the four short-range IR probes (up to 0.30 m). Positions are `front_left`, `front_right`, `side_left`, and `side_right`. All return metres, or `math.inf` for no return. |
 | Floor IR | Use `get_floor_distance(position)` for clearance in metres and `get_floor_sensor(position)` for reflected brightness from 0 (black) to 1023 (white). Positions are `left`, `center`, and `right`. Use `check_on_line(position, threshold=200)` for dark markings within reach of the probe. Materials and lighting affect the reading. |
 | Light and sound | Read relative scene brightness with `get_light_sensor()` (0–1023). The light slider scales this reading. The sound slider supplies `get_noise_detection()` (0–100 percent) for repeatable classroom experiments. |
-| HAT controls | Hold SW1, SW2 or SW3 with the mouse, Space or Enter. Read with `is_button_pressed(1)` through `is_button_pressed(3)`. Use `set_rgb(red, green, blue)` with integer channels 0–255 for the LED swatch. Use `write_oled(text)` for the text display (up to 168 characters, including newlines). |
+| Switches | Hold SW1–SW4 with the mouse, Space, or Enter. Read each switch with `is_button_pressed(1)` through `is_button_pressed(4)`. |
+| RGB LED | Use `set_rgb(red, green, blue)` with integer channels 0–255. |
+| OLED screen | Call `write_oled(text)` to display up to 168 characters, including line breaks. |
 
 With a classroom simulation connected, click **Show sensor overlay** under **Desktop windows**. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor overlay** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
 
@@ -94,7 +96,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.10.0.vsix
+code --install-extension fossbot-classroom-0.10.2.vsix
 ```
 
 To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

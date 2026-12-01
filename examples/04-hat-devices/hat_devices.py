@@ -1,5 +1,5 @@
 """Read the proximity probes, then use the simulated HAT for 30 seconds."""
-from time import monotonic
+from time import monotonic, sleep
 
 from fossbot import Robot
 
@@ -11,7 +11,11 @@ with Robot(timeout=30) as robot:
         print(f"Floor {side}: {robot.get_floor_distance(side):.3f} m, "
               f"brightness {robot.get_floor_sensor(side)}, on line {robot.check_on_line(side)}")
 
-    print("Open HAT controls and Light and sound. Hold SW1, SW2 or SW3 to choose a color.")
+    print("Open Switches, OLED screen and RGB LED. Press SW4 to start the 30-second activity.")
+    robot.write_oled("Press SW4 to start")
+    while not robot.is_button_pressed(4):
+        sleep(0.05)
+    print("Hold SW1, SW2 or SW3 to mix a color.")
     end = monotonic() + 30
     while monotonic() < end:
         color = tuple(255 if robot.is_button_pressed(i) else 0 for i in (1, 2, 3))
