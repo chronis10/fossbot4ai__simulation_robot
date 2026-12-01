@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="hua_fifth_floor">
+    <scene><ambient>0.85 0.85 0.85 1</ambient><shadows>false</shadows></scene>
+    <gui>
+      <camera name="corridor_view"><pose>-0.8 -0.30 0.52 0 0.38 0.26</pose></camera>
+    </gui>
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://hua_5</uri></include>
+    <!-- Catch wheels at gaps in the scanned floor. The visible surface is the scan. -->
+    <model name="subfloor">
+      <pose>0 0 -0.035 0 0 0</pose>
+      <static>true</static>
+      <link name="ground">
+        <collision name="support">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+        </collision>
+      </link>
+    </model>
+  </world>
+</sdf>

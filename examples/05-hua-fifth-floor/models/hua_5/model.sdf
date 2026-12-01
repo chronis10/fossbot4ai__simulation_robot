@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="hua_5">
+    <static>true</static>
+    <link name="building">
+      <visual name="scan">
+        <geometry><mesh><uri>model://hua_5/meshes/floor.dae</uri></mesh></geometry>
+        <cast_shadows>false</cast_shadows>
+      </visual>
+      <collision name="surfaces">
+        <geometry><mesh><uri>model://hua_5/meshes/collision.stl</uri></mesh></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>
