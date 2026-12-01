@@ -28,7 +28,9 @@ def range_markers(scan, group):
     """Draw rays in the probe's own frame. Only measured echoes get endpoint dots."""
     color = BEAM_COLORS[group]
     faint = ColorRGBA(r=color.r, g=color.g, b=color.b, a=0.23)
-    properties = dict(header=scan.header, ns=scan.header.frame_id, color=color,
+    # RViz can receive a scan before odometry for its timestamp. These live
+    # beams follow the sensor mount using the latest available transform.
+    properties = dict(header=scan.header, ns=scan.header.frame_id, color=color, frame_locked=True,
                       lifetime=Duration(nanosec=500_000_000))
     beams = Marker(**properties, id=0, type=Marker.LINE_LIST, scale=Vector3(x=0.0025))
     hits = Marker(**properties, id=1, type=Marker.SPHERE_LIST,
