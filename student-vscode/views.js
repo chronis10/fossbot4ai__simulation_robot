@@ -12,6 +12,7 @@ const views = {
     camera: ['Camera', '/camera/image_raw'],
     lidar: ['Lidar scan', '/scan'],
     map: ['Occupancy map', '/map'],
+    ultrasonic: ['Front ultrasonic', '/fossbot/ultrasonic'],
     pose: ['Localization', '/odom'],
     imu: ['IMU', '/imu/data_raw'],
     proximity: ['Proximity sensors', 'Front ultrasonic and four perimeter IR sensors'],
@@ -66,7 +67,7 @@ function createViews(context, output, runtime) {
             args = ['rviz2', '-d', hardware ? '/classroom/sim/classroom.rviz' : configFile,
                 '--ros-args', '-p', 'use_sim_time:=' + !hardware];
         } else {
-            args = ['/usr/bin/python3', hardware ? '/classroom/sdk/preview.py' : script, key];
+            args = ['/usr/bin/python3', hardware ? '/classroom/sdk/preview.py' : script, key, ...(hardware ? ['--hardware'] : [])];
         }
         const [bin, ...argv] = runtime(args, null, hardware, domain, desktop);
         const child = spawn(bin, argv);

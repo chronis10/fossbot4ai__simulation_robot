@@ -3,8 +3,8 @@
 On a configured classroom PC, students can start from VS Code without opening a terminal.
 
 1. Open the folder containing the lesson and click the **FOSSBot Classroom** robot icon on the left.
-2. Click **Select connection** and choose **Gazebo practice world**. The simulator, navigation and map start automatically, and selected sensor views open on the right.
-3. Open any lesson Python file in that folder and click **Run current Python file**. Click **Stop running script** to end the lesson or **Disconnect** to close the session.
+2. Choose **Simulation · practice world** and click **Connect**. The simulator, navigation and map start automatically, and selected sensor views open on the right.
+3. Open any lesson Python file in that folder and click the **Run** button with its filename. Click **Stop** to end the lesson or **Disconnect** to close the session.
 
 | Target | What starts | Requirements |
 | --- | --- | --- |
@@ -15,19 +15,25 @@ On a configured classroom PC, students can start from VS Code without opening a 
 
 The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Click **FOSSBot Views** in the status bar or run **FOSSBot: Choose Views**. Check the windows you want and press Enter. Before connecting, this saves your startup selection for the workspace. During a lesson, it opens or closes the selected views immediately. Leaving all boxes clear runs the lesson with no viewers.
 
-Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar shows up to three feeds per row. Drag the sidebar divider to give the images more room. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
+Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar stacks feeds and adds columns as the sidebar widens. Use **Expand** for a single instrument. Drag the sidebar divider to give the images more room. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
 
-Use **Tasks: Terminate Task** to close the connection before changing targets.
+Use **Disconnect** before changing targets.
 
 ## Local lessons and stages
 
-Open your lesson folder and its Python script. Choose **Select connection → Local Gazebo world** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. **Run current Python file** starts the lesson. Disconnect to switch stages. The repository includes four paired lessons in its top-level `examples` folder.
+Open your lesson folder and its Python script. Choose **Simulation · local lesson → Connect** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. the **Run** button with its filename starts the lesson. Disconnect to switch stages. The repository includes four paired lessons in its top-level `examples` folder.
 
 A local stage should contain a Gazebo Classic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Referenced Gazebo models can live in a sibling `models` folder or on GAZEBO_MODEL_PATH. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
 
+## Gazebo maps and manual driving
+
+In a local lesson or practice simulation, **Gazebo maps → Save current map** saves the scan-updated grid to `maps/<name>/<name>.yaml` and its PGM image in the workspace. **Load base map** lists saved maps or lets you browse to a Nav2 YAML. Loading replaces the reference grid for the current session. Scans continue to update the live grid. Choose a map surveyed in the same world coordinates. Reconnecting starts the world with its original base map.
+
+Open **Manual driving** after stopping the lesson. Select **Keyboard**, then hold WASD or the arrow keys in the driving area. Release to stop. **Gamepad** reads a Linux joystick on the PC. Hold joystick button 5 (usually the left bumper) and move the left stick. Release the bumper to stop. Losing window focus or closing manual driving stops control. Select **End manual driving** before running another lesson.
+
 ## Watch the navigation demo
 
-With this repository open as a trusted workspace, select the Gazebo practice world, open `student-vscode/examples/navigation.py`, and click **Run current Python file** to drive a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Script section on the left shows the active filename and a **Stop running script** button. After completion or cancellation the Run button returns. Click it to replay the route. Terminate the **Connection** task to close the simulation and its desktop viewers.
+With this repository open as a trusted workspace, select the Gazebo practice world, open `student-vscode/examples/navigation.py`, and click the **Run** button with its filename to drive a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Lesson section on the left shows the active filename and a **Stop** button. After completion or cancellation the Run button returns. Click it to replay the route. Use **Disconnect** to close the simulation and its desktop viewers.
 
 ## First lesson
 
@@ -75,7 +81,7 @@ Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with
 | Light and sound | Read relative scene brightness with `get_light_sensor()` (0–1023). The light slider scales this reading. The sound slider supplies `get_noise_detection()` (0–100 percent) for repeatable classroom experiments. |
 | HAT controls | Hold SW1, SW2 or SW3 with the mouse, Space or Enter. Read with `is_button_pressed(1)` through `is_button_pressed(3)`. Use `set_rgb(red, green, blue)` with integer channels 0–255 for the LED swatch. Use `write_oled(text)` for the text display (up to 168 characters, including newlines). |
 
-With a classroom simulation connected, click **Show sensor preview in Gazebo** under Connection. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor preview in Gazebo** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
+With a classroom simulation connected, click **Show sensor overlay** under **Desktop windows**. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor overlay** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
 
 The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the two gray transducers fit the round front openings for ultrasonic ranging. Yellow marks the LDR and black marks the microphone. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
 
@@ -88,7 +94,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.9.1.vsix
+code --install-extension fossbot-classroom-0.10.0.vsix
 ```
 
 To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

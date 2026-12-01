@@ -15,6 +15,17 @@ function createHatView(key, card, send) {
         add(box, 'small', label);
         return add(box, 'output', 'Waiting…');
     }
+    function gauge(parent, label, maximum) {
+        const output = readout(parent,label);
+        const meter = add(output.parentNode,'meter');
+        meter.max = maximum;
+        meter.setAttribute('aria-label',label);
+        return (value,text) => {
+            meter.hidden = !Number.isFinite(value);
+            if (!meter.hidden) meter.value = value;
+            output.value = text;
+        };
+    }
     function distance(value, scale, unit) {
         if (value === undefined) return 'Waiting…';
         return value === null ? 'Out of range' : (value * scale).toFixed(scale === 100 ? 1 : 0) + ' ' + unit;
@@ -27,30 +38,34 @@ function createHatView(key, card, send) {
                                   ['front_right', 'Front right IR'], ['side_left', 'Left IR'],
                                   ['body', 'FOSSBot'], ['side_right', 'Right IR']]) {
             if (id === 'body') add(root, 'strong', name);
-            else outputs[id] = readout(root, name);
+            else outputs[id] = gauge(root, name, id === 'ultrasonic' ? 400 : 30);
         }
         return { update(state) {
-            for (const [id, output] of Object.entries(outputs)) output.value = distance(state.ranges[id], 100, 'cm');
+            for (const [id, show] of Object.entries(outputs)) {
+                const value=state.ranges[id];
+                show(value == null ? null : value*100, distance(value,100,'cm'));
+            }
         }};
     }
     if (key === 'floor') {
         root.className = 'probe-grid';
         const sensors = ['left', 'center', 'right'].map(position =>
-            [position, readout(root, position[0].toUpperCase() + position.slice(1))]);
+            [position, gauge(root, position[0].toUpperCase() + position.slice(1),1023)]);
         return { update(state) {
             for (const [position, output] of sensors) {
                 const value = state.floor[position];
                 const clearance = state.ranges['floor_' + position];
                 if (clearance === null) {
-                    output.value = 'No floor in range';
+                    output(null,'No floor in range');
                 } else if (clearance !== undefined && value !== undefined) {
-                    output.value = (value < 200 ? 'Dark' : 'Light') + ' · ' + value + '\n' + distance(clearance, 1000, 'mm');
+                    output(value,(value < 200 ? 'Dark' : 'Light') + ' · ' + value + '\n' + distance(clearance, 1000, 'mm'));
                 }
             }
         }};
     }
     if (key === 'environment') {
-        const ldr = readout(root, 'LDR brightness (0–1023)');
+        const ldr = gauge(root, 'LDR brightness (0–1023)',1023);
+        const noise = gauge(root, 'Simulated sound level',100);
         const sliders = [];
         for (const [device, label] of [['light_level', 'Light level'], ['noise', 'Sound level']]) {
             const row = add(root, 'label', label + ' ');
@@ -67,7 +82,8 @@ function createHatView(key, card, send) {
             sliders.push({device, slider, value});
         }
         return { update(state) {
-            ldr.value = state.light ?? 'Waiting…';
+            ldr(state.light,state.light ?? 'Waiting…');
+            noise(state.noise,state.noise+'%');
             for (const {device, slider, value} of sliders) {
                 slider.disabled = false;
                 if (!slider.matches(':active')) {

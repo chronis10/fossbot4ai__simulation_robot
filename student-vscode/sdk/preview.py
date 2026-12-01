@@ -13,7 +13,7 @@ import numpy as np
 from rclpy.time import Time
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import Image, Imu, JointState, LaserScan
+from sensor_msgs.msg import Image, Imu, JointState, LaserScan, Range
 
 from std_msgs.msg import String
 
@@ -76,6 +76,7 @@ def read_controls(queue, devices):
 
 def main():
     topics = {
+        "ultrasonic": (Range, "/fossbot/ultrasonic", qos_profile_sensor_data),
         "camera": (Image, "/camera/image_raw", qos_profile_sensor_data),
         "pose": (Odometry, "/odom", qos_profile_sensor_data),
         "lidar": (LaserScan, "/scan", qos_profile_sensor_data),
@@ -88,7 +89,9 @@ def main():
         topics[view] = (String, HAT_STATE, 1)
     parser = argparse.ArgumentParser()
     parser.add_argument("view", choices=topics)
-    key = parser.parse_args().view
+    parser.add_argument("--hardware", action="store_true")
+    args = parser.parse_args()
+    key = args.view
     with Robot() as robot:
         pending = {}
         map_image = None
@@ -101,8 +104,9 @@ def main():
             Thread(target=read_controls, args=(queue, controls[key]), daemon=True).start()
         kind, topic, qos = topics[key]
         robot.node.create_subscription(kind, topic, lambda msg: pending.update({key: msg}), qos)
+        period = {'camera': .10, 'lidar': .12, 'map': .25}.get(key, .15)
         while robot.context.ok():
-            deadline = time.monotonic() + 0.3
+            deadline = time.monotonic() + period
             while time.monotonic() < deadline:
                 robot.executor.spin_once(timeout_sec=0.05)
                 if key in controls and not queue.empty() and writer.get_subscription_count():
@@ -114,12 +118,22 @@ def main():
             if "pose" in pending:
                 msg = pending.pop("pose")
                 update["pose"] = dict(frame=msg.header.frame_id, **pose_of(msg.pose.pose)._asdict())
+            if "ultrasonic" in pending:
+                msg = pending.pop("ultrasonic")
+                update["distance"] = msg.range * 100 if math.isfinite(msg.range) and msg.min_range <= msg.range <= msg.max_range else None
+                update["maximum"] = msg.max_range * 100
             if "imu" in pending:
                 msg = pending.pop("imu")
+                update["series"] = [msg.angular_velocity.z] if math.isfinite(msg.angular_velocity.z) else []
                 update["text"] = (f"Acceleration (m/s²)\n{vector(msg.linear_acceleration)}\n\n"
                                   f"Angular velocity (rad/s)\n{vector(msg.angular_velocity)}")
             if "encoders" in pending:
-                update["text"] = wheel_feedback(pending.pop("encoders"))
+                msg = pending.pop("encoders")
+                update["text"] = wheel_feedback(msg)
+                speeds = dict(zip(msg.name, msg.velocity))
+                names = ["Revolute 21", "Revolute 20"] if args.hardware else ["Revolute 20", "Revolute 21"]
+                if all(math.isfinite(speeds.get(name, math.nan)) for name in names):
+                    update["series"] = [speeds[name] for name in names]
             if "lidar" in pending:
                 scan = pending.pop("lidar")
                 update["lidar"] = image_uri(lidar_image(scan), ".png", "png")
