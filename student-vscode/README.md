@@ -21,7 +21,7 @@ Use **Disconnect** before changing targets.
 
 ## Local lessons and stages
 
-Open your lesson folder and its Python script. Choose **Simulation · local lesson → Connect** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. the **Run** button with its filename starts the lesson. Disconnect to switch stages. The repository includes five paired lessons in its top-level `examples` folder.
+Open your lesson folder and its Python script. Choose **Simulation · local lesson → Connect** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. the **Run** button with its filename starts the lesson. Disconnect to switch stages. All five [classroom lessons](../examples/README.md) include a Python script and a Jupyter notebook. For a notebook, connect to its matching world, select the FOSSBot Gazebo kernel for your simulation domain and run cells with **Shift+Enter**.
 
 A local stage should contain a Gazebo Classic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Referenced Gazebo models can live in a sibling `models` folder or on GAZEBO_MODEL_PATH. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
 
