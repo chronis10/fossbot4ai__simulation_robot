@@ -3,11 +3,29 @@ Panels:
     Name: Displays
   - Class: rviz_common/Views
     Name: Views
+  - Class: nav2_rviz_plugins/Navigation 2
+    Name: Navigation 2
 Visualization Manager:
   Global Options:
     Fixed Frame: map
     Background Color: 45; 48; 53
   Displays:
+    - Class: fossbot_rviz/CameraInset
+      Name: Robot camera
+      Enabled: true
+      Topic:
+        Value: /camera/image_raw
+        Depth: 1
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Route waypoints
+      Enabled: true
+      Topic:
+        Value: /waypoints
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
     - Class: rviz_default_plugins/Map
       Name: Live occupancy map
       Enabled: true
@@ -60,6 +78,7 @@ Visualization Manager:
   Tools:
     - Class: rviz_default_plugins/MoveCamera
     - Class: rviz_default_plugins/FocusCamera
+    - Class: nav2_rviz_plugins/GoalTool
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
@@ -80,6 +99,9 @@ Visualization Manager:
         X: 0
         Y: 0
 Window Geometry:
-  Hide Left Dock: true
-  Width: 1000
-  Height: 520
+  Hide Left Dock: false
+  Hide Right Dock: false
+  # Group Displays, Views and Navigation 2 in the existing left panel.
+  QMainWindow State: 000000ff00000000fd0000000100000000000001180000030ffc0200000001fc000000110000030f0000003801000020fa000000020200000003fb0000000a005600690065007700730100000000ffffffff0000001700fffffffb000000100044006900730070006c0061007900730100000000ffffffff0000001700fffffffb00000018004e0061007600690067006100740069006f006e002000320100000000ffffffff0000001700ffffff000003420000030f00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 1120
+  Height: 800

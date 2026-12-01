@@ -85,8 +85,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("desktop", default_value="true" if os.environ.get("DISPLAY") else "false"),
         ExecuteProcess(cmd=["gzclient"], condition=IfCondition(LaunchConfiguration("desktop"))),
-        Node(package="rviz2", executable="rviz2", arguments=["-d", str(folder / "classroom.rviz")],
-             parameters=[{"use_sim_time": True}], condition=IfCondition(LaunchConfiguration("desktop"))),
+        ExecuteProcess(cmd=["sh", str(folder / "open-rviz.sh"), "--ros-args", "-p", "use_sim_time:=true"],
+                       condition=IfCondition(LaunchConfiguration("desktop"))),
         ExecuteProcess(cmd=["gzserver", "-s", "libgazebo_ros_init.so", "-s", "libgazebo_ros_factory.so",
                             str(world)], cwd=str(world.parent),
                        additional_env={"GAZEBO_MODEL_PATH": os.pathsep.join(filter(None, models))}, output="screen"),

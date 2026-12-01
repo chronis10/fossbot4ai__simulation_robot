@@ -140,7 +140,9 @@ function registerMonitor(context, views, sendInput) {
                             hatViews.set(key,createHatView(key,card,command=>api.postMessage({key,command})));
                         }
                         card.instrument=createInstrument(key,card);
-                        main.appendChild(card);cards.set(key,card);
+                        if(key==='camera')main.prepend(card);
+                        else main.appendChild(card);
+                        cards.set(key,card);
                     }
                     focusOn(focus);
                 }

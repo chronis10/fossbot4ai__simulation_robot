@@ -31,6 +31,12 @@ In a local lesson or practice simulation, **Gazebo maps → Save current map** s
 
 Open **Manual driving** after stopping the lesson. Select **Keyboard**, then hold WASD or the arrow keys in the driving area. Release to stop. **Gamepad** reads a Linux joystick on the PC. Hold joystick button 5 (usually the left bumper) and move the left stick. Release the bumper to stop. Losing window focus or closing manual driving stops control. Select **End manual driving** before running another lesson.
 
+## Send a route from desktop RViz
+
+Open **Desktop windows → RViz window** in a connected simulation. The raw onboard image from `/camera/image_raw` appears in the upper-right corner of the map. Toggle **Displays → Robot camera** to hide or show it. The orange marks on the map are lidar returns. In the waypoint world the camera initially faces the nearby striped barrier. The Camera sensor view in VS Code displays the same topic and the frame timestamp.
+
+For one goal, select **Nav2 Goal**, press on a clear point on the map, drag in the direction the robot should face, and release. For several goals, first select **Waypoint / Nav Through Poses Mode** in the **Navigation 2** panel. Use **Nav2 Goal** for each pose, then choose **Start Nav Through Poses** to drive the route or **Start Waypoint Following** to visit each goal separately. The map shows the waypoint markers and planned path. **Cancel** stops the RViz navigation action. End any running lesson or manual driving session before sending a route.
+
 ## Watch the navigation demo
 
 With this repository open as a trusted workspace, select the Gazebo practice world, open `student-vscode/examples/navigation.py`, and click the **Run** button with its filename to drive a short route. Gazebo shows the robot from outside, RViz shows the planned path on the map, and the VS Code preview shows the onboard camera and current pose. The Lesson section on the left shows the active filename and a **Stop** button. After completion or cancellation the Run button returns. Click it to replay the route. Use **Disconnect** to close the simulation and its desktop viewers.
@@ -89,14 +95,14 @@ The colored blocks mark the sensing faces on the classroom CAD model. The four r
 
 ## Install from source
 
-Build on the target Linux architecture with the Gazebo Classic 11, OGRE 1.x and Qt 5 development headers, pkg-config and a C++ compiler. The VSIX bundles the native viewer plugin, so students on that architecture can use the installed extension directly.
+Build on the target Linux architecture with ROS 2 Humble Desktop (including RViz default plugins), the Gazebo Classic 11, OGRE and Qt 5 development headers, CMake, pkg-config and a C++ compiler. The VSIX bundles the Gazebo and RViz display plugins for that architecture. For physical-robot RViz, rebuild the repository’s Jazzy bridge image once to include the camera display.
 
 From the repository root, run:
 
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.10.2.vsix
+code --install-extension fossbot-classroom-0.10.5.vsix
 ```
 
 To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.

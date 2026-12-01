@@ -1,0 +1,6 @@
+<library path="camera_inset">
+  <class name="fossbot_rviz/CameraInset" type="fossbot_rviz::CameraInset" base_class_type="rviz_common::Display">
+    <description>Shows the onboard image in the upper-right corner of the map.</description>
+    <message_type>sensor_msgs/msg/Image</message_type>
+  </class>
+</library>

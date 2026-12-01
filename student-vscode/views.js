@@ -35,7 +35,7 @@ function createViews(context, output, runtime) {
     context.subscriptions.push(changed);
     const root = context.extensionPath;
     const script = path.join(root, 'sdk/preview.py');
-    const configFile = path.join(root, 'sim/classroom.rviz');
+    const rvizLauncher = path.join(root, 'sim/open-rviz.sh');
 
     const previewPlugin = path.join(root, 'sim', 'classroom-preview-' + os.machine() + '.so');
     let gazeboInput, previewActive = false;
@@ -66,7 +66,7 @@ function createViews(context, output, runtime) {
                 args.unshift('env', ...target.gazeboEnv);
             }
         } else if (key === 'rviz') {
-            args = ['rviz2', '-d', hardware ? '/classroom/sim/classroom.rviz' : configFile,
+            args = ['sh', hardware ? '/classroom/sim/open-rviz.sh' : rvizLauncher,
                 '--ros-args', '-p', 'use_sim_time:=' + !hardware];
         } else {
             args = ['/usr/bin/python3', hardware ? '/classroom/sdk/preview.py' : script, key, ...(hardware ? ['--hardware'] : [])];

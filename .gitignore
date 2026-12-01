@@ -27,3 +27,4 @@ motor-*.json
 student-vscode/*.vsix
 student-vscode/fossbot_description/
 student-vscode/sim/classroom-preview-*.so*
+student-vscode/sim/rviz-humble-*/

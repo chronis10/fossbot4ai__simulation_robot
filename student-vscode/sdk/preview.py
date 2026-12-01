@@ -154,8 +154,11 @@ def main():
                     update["lidar"] = None
                     update["text"] = "Waiting for the scanner position on the robot"
             if "camera" in pending:
-                frame = robot.converter.imgmsg_to_cv2(pending.pop("camera"), "bgr8")
+                msg = pending.pop("camera")
+                frame = robot.converter.imgmsg_to_cv2(msg, "bgr8")
                 update["camera"] = image_uri(frame, ".jpg", "jpeg")
+                stamp = msg.header.stamp
+                update["text"] = f"{msg.width} × {msg.height} · Frame {stamp.sec}.{stamp.nanosec // 1_000_000:03d} s"
             if "map" in pending:
                 msg = pending.pop("map")
                 grid = np.asarray(msg.data, dtype=np.int16).reshape(msg.info.height, msg.info.width)
