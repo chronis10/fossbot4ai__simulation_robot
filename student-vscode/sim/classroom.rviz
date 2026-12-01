@@ -40,11 +40,32 @@ Visualization Manager:
         Value: /scan
         Reliability Policy: Best Effort
         Durability Policy: Volatile
-      Style: Flat Squares
-      Size (m): 0.035
+      Style: Spheres
+      Size (m): 0.01
       Color Transformer: FlatColor
-      Color: 255; 95; 32
+      Color: 255; 0; 0
       Decay Time: 0
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Front ultrasonic
+      Enabled: true
+      Topic:
+        Value: /fossbot/sim/views/ultrasonic
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Perimeter IR
+      Enabled: true
+      Topic:
+        Value: /fossbot/sim/views/perimeter
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Floor IR
+      Enabled: true
+      Topic:
+        Value: /fossbot/sim/views/floor
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
     - Class: rviz_default_plugins/Path
       Name: Planned route
       Enabled: true
@@ -102,6 +123,6 @@ Window Geometry:
   Hide Left Dock: false
   Hide Right Dock: false
   # Group Displays, Views and Navigation 2 in the existing left panel.
-  QMainWindow State: 000000ff00000000fd0000000100000000000001180000030ffc0200000001fc000000110000030f0000003801000020fa000000020200000003fb0000000a005600690065007700730100000000ffffffff0000001700fffffffb000000100044006900730070006c0061007900730100000000ffffffff0000001700fffffffb00000018004e0061007600690067006100740069006f006e002000320100000000ffffffff0000001700ffffff000003420000030f00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000001180000030ffc0200000001fc000000110000030f0000003801000020fa000000010200000003fb0000000a005600690065007700730100000000ffffffff0000001700fffffffb000000100044006900730070006c0061007900730100000000ffffffff0000001700fffffffb00000018004e0061007600690067006100740069006f006e002000320100000000ffffffff0000001700ffffff000003420000030f00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Width: 1120
   Height: 800

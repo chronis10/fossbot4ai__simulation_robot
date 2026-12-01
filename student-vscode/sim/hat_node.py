@@ -5,12 +5,52 @@ import math
 import time
 
 import numpy as np
+
+from builtin_interfaces.msg import Duration
+from geometry_msgs.msg import Point, Vector3
 import rclpy
 from cv_bridge import CvBridge
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, LaserScan, Range
-from std_msgs.msg import String
+from std_msgs.msg import ColorRGBA, String
+from visualization_msgs.msg import Marker, MarkerArray
+
+
+BEAM_COLORS = {
+    'ultrasonic': ColorRGBA(r=0.1, g=0.45, b=1.0, a=1.0),
+    'perimeter': ColorRGBA(r=1.0, g=0.45, b=0.0, a=1.0),
+    'floor': ColorRGBA(r=0.1, g=1.0, b=0.2, a=1.0),
+}
+
+
+def range_markers(scan, group):
+    """Draw rays in the probe's own frame. Only measured echoes get endpoint dots."""
+    color = BEAM_COLORS[group]
+    faint = ColorRGBA(r=color.r, g=color.g, b=color.b, a=0.23)
+    properties = dict(header=scan.header, ns=scan.header.frame_id, color=color,
+                      lifetime=Duration(nanosec=500_000_000))
+    beams = Marker(**properties, id=0, type=Marker.LINE_LIST, scale=Vector3(x=0.0025))
+    hits = Marker(**properties, id=1, type=Marker.SPHERE_LIST,
+                  scale=Vector3(x=0.006, y=0.006, z=0.006))
+    beams.pose.orientation.w = hits.pose.orientation.w = 1.0
+    for i, reading in enumerate(scan.ranges):
+        detected = scan.range_min <= reading < scan.range_max
+        if not detected and reading != math.inf and reading != scan.range_max:
+            continue
+        angle = scan.angle_min + i * scan.angle_increment
+        distance = reading if detected else scan.range_max
+        end = Point(x=distance * math.cos(angle), y=distance * math.sin(angle))
+        beams.points.extend((Point(), end))
+        beam_color = color if detected else faint
+        beams.colors.extend((beam_color, beam_color))
+        if detected:
+            hits.points.append(end)
+    if not beams.points:
+        beams.action = Marker.DELETE
+    if not hits.points:
+        hits.action = Marker.DELETE
+    return MarkerArray(markers=[beams, hits])
 
 
 class SimHat(Node):
@@ -24,19 +64,30 @@ class SimHat(Node):
         self.writer = self.create_publisher(String, '/fossbot/sim/hat/state', 5)
         self.create_subscription(String, '/fossbot/sim/hat/input', self.control, 20)
         self.sonar = self.create_publisher(Range, '/fossbot/ultrasonic', qos_profile_sensor_data)
-        for name in ['ultrasonic', 'front_left', 'front_right', 'side_left', 'side_right',
-                     'floor_left', 'floor_center', 'floor_right']:
-            topic = '/fossbot/sim/range/' + name
-            self.create_subscription(LaserScan, topic, partial(self.on_range, name),
-                                     qos_profile_sensor_data)
+        self.range_views = {
+            group: self.create_publisher(MarkerArray, '/fossbot/sim/views/' + group, 10)
+            for group in BEAM_COLORS
+        }
+        probes = {
+            'ultrasonic': ['ultrasonic'],
+            'perimeter': ['front_left', 'front_right', 'side_left', 'side_right'],
+            'floor': ['floor_left', 'floor_center', 'floor_right'],
+        }
+        for group, names in probes.items():
+            for name in names:
+                self.create_subscription(LaserScan, '/fossbot/sim/range/' + name,
+                                         partial(self.on_range, name, group), qos_profile_sensor_data)
         for name in ['ldr', 'floor_left', 'floor_center', 'floor_right']:
             self.create_subscription(Image, f'/fossbot/sim/{name}/image_raw',
                                      partial(self.on_light, name), qos_profile_sensor_data)
         self.create_timer(.1, self.publish_state)
 
-    def on_range(self, name, msg):
+    def on_range(self, name, group, msg):
         value = min((r for r in msg.ranges if msg.range_min <= r < msg.range_max), default=None)
         self.state['ranges'][name] = value
+        publisher = self.range_views[group]
+        if publisher.get_subscription_count():
+            publisher.publish(range_markers(msg, group))
         if name == 'ultrasonic':
             self.sonar.publish(Range(header=msg.header, radiation_type=Range.ULTRASOUND,
                                      field_of_view=msg.angle_max - msg.angle_min,

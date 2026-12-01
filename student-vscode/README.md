@@ -33,7 +33,7 @@ Open **Manual driving** after stopping the lesson. Select **Keyboard**, then hol
 
 ## Send a route from desktop RViz
 
-Open **Desktop windows → RViz window** in a connected simulation. The raw onboard image from `/camera/image_raw` appears in the upper-right corner of the map. Toggle **Displays → Robot camera** to hide or show it. The orange marks on the map are lidar returns. In the waypoint world the camera initially faces the nearby striped barrier. The Camera sensor view in VS Code displays the same topic and the frame timestamp.
+Open **Desktop windows → RViz window** in a connected simulation. The raw onboard image from `/camera/image_raw` appears in the upper-right corner of the map. Toggle **Displays → Robot camera** to hide or show it. Lidar returns appear as red 0.01 m spheres. In a classroom simulation, **Front ultrasonic** draws blue beams, **Perimeter IR** draws four orange fans and **Floor IR** draws three green fans under the chassis. Bright endpoints mark detections. Faint beams extend to the sensor limit when no echo returns. Each display has its own checkbox. To inspect the short floor beams, zoom in and toggle **FOSSBot v2** and **Live occupancy map** to see under the chassis. In the waypoint world the camera initially faces the nearby striped barrier. The Camera sensor view in VS Code displays the same topic and the frame timestamp.
 
 For one goal, select **Nav2 Goal**, press on a clear point on the map, drag in the direction the robot should face, and release. For several goals, first select **Waypoint / Nav Through Poses Mode** in the **Navigation 2** panel. Use **Nav2 Goal** for each pose, then choose **Start Nav Through Poses** to drive the route or **Start Waypoint Following** to visit each goal separately. The map shows the waypoint markers and planned path. **Cancel** stops the RViz navigation action. End any running lesson or manual driving session before sending a route.
 
@@ -54,7 +54,7 @@ with Robot() as robot:
     robot.navigate(0.65, 0.0)
 ```
 
-The practice robot starts at the map origin, facing a wall about 1.45 m away. The Nav2 map server starts automatically and provides the 6 m reference grid on /classroom/base_map. The demo publishes the live grid on /map, starting with a surveyed area at the origin and a known wall. Gray cells outside that area start unexplored. Scans update the grid by clearing cells along lidar rays and marking their endpoints using the simulated robot pose. RViz overlays the latest scan points in orange. RViz and the docked map view both follow these updates. The reference map on disk is preserved for the next lesson. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
+The practice robot starts at the map origin, facing a wall about 1.45 m away. The Nav2 map server starts automatically and provides the 6 m reference grid on /classroom/base_map. The demo publishes the live grid on /map, starting with a surveyed area at the origin and a known wall. Gray cells outside that area start unexplored. Scans update the grid by clearing cells along lidar rays and marking their endpoints using the simulated robot pose. RViz overlays the latest scan points in red. RViz and the docked map view both follow these updates. The reference map on disk is preserved for the next lesson. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
 
 ## Python interface
 
@@ -102,7 +102,7 @@ From the repository root, run:
 ```sh
 cd student-vscode
 npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.10.5.vsix
+code --install-extension fossbot-classroom-0.10.6.vsix
 ```
 
 To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
