@@ -529,7 +529,19 @@ After changing the agent or `protocol.py`, redeploy to the robot:
 scripts/restart_agent.sh <user>@<robot>
 ```
 
-Hardware-free tests:
+To smoke-test both Classroom modes, build the shared image and run:
+
+```bash
+docker compose build
+python3 student-vscode/test/smoke_jazzy.py
+```
+
+The test checks the live camera, lidar and map, then runs the lidar stopping
+lesson. After the simulation shuts down, it starts the hardware bridge in a
+separate container and checks odometry and ultrasonic range using emulated
+robot telemetry. Both containers use private loopback networking.
+
+The bridge and agent also have hardware-free unit tests:
 
 ```bash
 PYTHONPATH=ws/src/fossbot_bridge python3 -m unittest discover -s ws/src/fossbot_bridge/test -v
