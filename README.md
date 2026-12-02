@@ -29,42 +29,50 @@ robot unchanged.
 
 ## FOSSBot Classroom in VS Code
 
-Students can open a lesson, start its Gazebo world, run Python and watch the robot’s sensors from one VS Code window. On a PC that already has the extension and simulator installed, start at [Run the waypoint example](#run-the-waypoint-example).
+Set up the Docker image and VS Code extension once per classroom PC. Students can then open a lesson, connect to its world and run Python from VS Code. For a prepared PC, go straight to [Run the waypoint example](#run-the-waypoint-example).
 
 ### Install on a classroom PC
 
-Use a Linux PC with VS Code 1.145 or later, Docker Engine and Docker Compose. Gazebo and RViz desktop windows use X11 or XWayland. Both targets use the same `fossbot_bridge:jazzy` image. It includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. From the repository root, build it once:
+Use a Linux PC with **VS Code 1.145 or later**, **Docker Engine** and **Docker Compose**. Start Docker and open a terminal in the root of this repository, where `docker-compose.yml` lives. Build the image once for both simulation and physical robot lessons.
 
 ```bash
 docker compose build
 ```
 
-If your instructor supplied a **FOSSBot Classroom `.vsix`**, open the VS Code **Extensions** view, click **… → Install from VSIX…**, and select it. To package and install the extension from this checkout, use Node.js 22 and npm:
+The image includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. VS Code runs on the PC. Gazebo and RViz can display their own windows on the PC through X11 or XWayland.
+
+Install **FOSSBot Classroom 0.11.1** using one of these methods.
+
+- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.11.1.vsix`.
+- **Build the installer from this checkout.** With Node.js 22 and npm available, run the following from the repository root.
 
 ```bash
 (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.1.vsix)
 code --install-extension student-vscode/fossbot-classroom-0.11.1.vsix
 ```
 
+If VS Code is already open after an upgrade, run **Developer: Reload Window** from the Command Palette. To check the Docker setup before class, run the [automated smoke test](#test-both-classroom-modes).
+
 ### Run the waypoint example
 
-1. In VS Code, choose **File → Open Folder…**, open this repository and trust the workspace. In Explorer, open [waypoints.py](examples/03-waypoint-navigation/waypoints.py).
-2. Click the **FOSSBot Classroom** robot icon on the left. Under **Connection**, choose **Simulation · local lesson**, click **Connect**, and select `examples/03-waypoint-navigation/waypoints.world`. Wait for **Connected**. The plugin starts the simulator, map and navigation automatically.
-3. Under **Sensor views**, check **Camera**, **Lidar scan** and **Occupancy map**. They appear in **Live sensors** on the right. Leave **Gazebo window** and **RViz window** unchecked under **Desktop windows** to keep everything inside VS Code.
-4. Click **Run waypoints.py** under **Lesson** or use the play icon at the top right of the Python editor. Watch the robot go around the barrier, visit two waypoints and return to the start. The task terminal prints the pose at each arrival. Click **Stop waypoints.py** or the editor’s square stop icon to end a run early. Use **Disconnect** when finished.
+1. In VS Code, choose **File → Open Folder…**, open this repository and trust the workspace. Open [waypoints.py](examples/03-waypoint-navigation/waypoints.py) in the editor.
+2. Click the **FOSSBot Classroom** robot icon on the left. Under **Connection**, choose **Simulation · local lesson**, click the green **Connect** button and select `waypoints.world`. The plugin starts Gazebo, the map and Nav2. Wait for **Connected**.
+3. Under **Sensor views**, check **Camera**, **Lidar scan** and **Occupancy map**. The feeds appear in **Live sensors** on the right. Drag the sidebar divider to give them more space.
+4. Click the green **Run waypoints.py** button or the play icon at the top right of the editor. The robot drives around the barrier, visits two waypoints and returns to the start. The VS Code task terminal prints the pose at each arrival.
+5. To end a lesson early, click the red **Stop** button or the square icon in the editor toolbar. Use **Disconnect** to close the simulation and its desktop windows.
 
-Choose **Open container terminal** under **Connection** to open a shell in the active Jazzy container.
+![FOSSBot Classroom running waypoints.py, with the red Stop button in the left sidebar, the square stop icon in the editor toolbar, and camera, lidar and map views on the right](docs/media/waypoint-sensors.png)
 
-![VS Code running waypoints.py with the Stop control on the left and the robot camera, lidar scan and occupancy map on the right](docs/media/waypoint-sensors.png)
+Use **Change target… → Local Gazebo world** to switch lessons. Open the Python script first so its matching `.world` appears at the top of the picker. For ROS commands, click **Open container terminal** and try `ros2 topic list`. [All five lessons, notebooks and worlds](examples/README.md)
 
-The orange barrier in the camera is the obstacle the robot drives around. These screenshots show the classroom workflow before the Gazebo Harmonic migration.
+### Open Gazebo or RViz on the desktop
 
-| Follow the planned route in RViz | Drive through the HUA fifth floor in Gazebo |
+With a simulation connected, expand **Desktop windows** in the left sidebar and check **Gazebo window**, **RViz window** or both. You can open or close either window during the lesson from those checkboxes.
+
+| Follow the planned route in RViz | Inspect the waypoint world in Gazebo Harmonic |
 | --- | --- |
-| ![RViz with the robot, green planned path, red lidar returns and onboard camera inset](docs/media/rviz-navigation.png) | ![The simulated FOSSBot seen from behind in the scanned university corridor](docs/media/hua-corridor.png) |
-| The green line shows the plan. Red dots mark the surfaces the lidar sees. | The HUA lesson uses a 3D scan of a university corridor. |
-
-Use the same steps for the lidar stopping distance, camera colors, HAT sensors and HUA fifth-floor lessons. Use **Change target… → Local Gazebo world** to switch stages, then pair the new script with the `.world` of the same name in its folder. [All five lessons, notebooks and worlds](examples/README.md)
+| ![RViz with the robot, green planned path, red lidar returns and onboard camera inset](docs/media/rviz-navigation.png) | ![Gazebo Harmonic showing the FOSSBot v2 chassis beside the orange-striped barrier in the waypoint world](docs/media/gazebo-waypoints.png) |
+| The green line is the Nav2 plan, red dots mark lidar returns, and the robot’s camera appears in the upper-right corner. | The 3D scene shows the simulated FOSSBot and the same barrier it sees through its camera. |
 
 ### Run a lesson as a Jupyter notebook
 
@@ -86,7 +94,7 @@ In the camera colors lesson, the blue panel sits left of center. The plot measur
 
 ### Connect to a physical robot
 
-Prepare the Pi once using [Robot setup](#robot-setup-once-per-robot). With the robot agent running and the PC on the same network, choose **Physical robot → Connect** in the Classroom panel and enter the Pi’s IP address. The plugin starts the Jazzy bridge and runs lesson scripts in Docker on the PC. Install extra libraries for those scripts in the bridge image.
+Prepare the Pi once using [Robot setup](#robot-setup-once-per-robot). Put the PC and the Pi on the same network and start the robot agent. In the Classroom panel, choose **Physical robot → Connect**, or choose **Change target… → Physical robot** from an active session. Enter the Pi’s IP address. The plugin starts the Jazzy bridge on the PC.
 
 For a first hardware check, open [observe.py](student-vscode/examples/observe.py) and click **Run observe.py** to read the robot’s sensors. Hardware motion requires `robot.enable_motors()`. Waypoint navigation also requires Nav2 and localization running on the hardware ROS domain. For manual driving, Gazebo map saving and loading, and the Python API, see the [extension guide](student-vscode/README.md).
 
@@ -530,6 +538,8 @@ After changing the agent or `protocol.py`, redeploy to the robot:
 ```bash
 scripts/restart_agent.sh <user>@<robot>
 ```
+
+### Test both Classroom modes
 
 To smoke-test both Classroom modes, build the shared image and run:
 
