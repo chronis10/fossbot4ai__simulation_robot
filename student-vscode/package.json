@@ -3,13 +3,13 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.10.7",
+  "version": "0.11.0",
   "license": "MIT",
   "engines": { "vscode": "^1.145.0" },
   "categories": ["Education"],
   "activationEvents": ["onStartupFinished"],
   "main": "./extension.js",
-  "scripts": { "vscode:prepublish": "node bundle-description.js && sh build-preview.sh" },
+  "scripts": { "vscode:prepublish": "node bundle-description.js" },
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
   "contributes": {
     "viewsContainers": {
@@ -33,7 +33,8 @@
     "configuration": {
       "title": "FOSSBot Classroom",
       "properties": {
-        "fossbotClassroom.simDomain": { "type": "integer", "default": 42, "minimum": 0, "maximum": 101, "description": "ROS domain of the Humble simulation." },
+        "fossbotClassroom.simDomain": { "type": "integer", "default": 42, "minimum": 0, "maximum": 101, "description": "ROS domain of the Jazzy simulation." },
+        "fossbotClassroom.gzPartition": { "type": "string", "default": "fossbot", "description": "Gazebo Transport partition for an existing simulation." },
         "fossbotClassroom.robotDomain": { "type": "integer", "default": 43, "minimum": 0, "maximum": 101, "description": "Separate ROS domain for the Jazzy hardware bridge." }
       }
     }

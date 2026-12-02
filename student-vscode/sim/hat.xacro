@@ -18,11 +18,10 @@
       <xacro:unless value="${id == 'ultrasonic'}">
         <visual><origin xyz="${-float(str(size).split()[0])/2} 0 0"/>
           <geometry><box size="${size}"/></geometry>
-          <material name="housing_${id}"><color rgba="0.18 0.40 0.42 1"/></material>
+          <material name="housing_${id}"><color rgba="${color}"/></material>
         </visual>
       </xacro:unless>
     </link>
-    <gazebo reference="${id}"><material>Gazebo/${color}</material></gazebo>
     <joint name="${id}_mount" type="fixed">
       <parent link="base_footprint"/><child link="${id}"/><origin xyz="${xyz}" rpy="${rpy}"/>
     </joint>
@@ -30,19 +29,13 @@
   <xacro:macro name="range_probe" params="id xyz rpy topic minimum maximum halfangle size color">
     <xacro:hat_mount id="${id}" xyz="${xyz}" rpy="${rpy}" size="${size}" color="${color}"/>
     <gazebo reference="${id}">
-      <sensor name="${id}" type="gpu_ray">
+      <sensor name="${id}" type="gpu_lidar">
         <always_on>true</always_on><update_rate>10</update_rate>
-        <!-- A single scan row makes Classic clamp the vertical projection and widen
-             these narrow beams. The ROS LaserScan uses the middle of three rows. -->
-        <ray><scan>
+        <lidar><scan>
           <horizontal><samples>5</samples><min_angle>${-halfangle}</min_angle><max_angle>${halfangle}</max_angle></horizontal>
-          <vertical><samples>3</samples><min_angle>-0.0006</min_angle><max_angle>0.0006</max_angle></vertical>
         </scan>
-          <range><min>${minimum}</min><max>${maximum}</max><resolution>0.001</resolution></range></ray>
-        <plugin name="${id}_range" filename="libgazebo_ros_ray_sensor.so">
-          <ros><remapping>~/out:=${topic}</remapping></ros><output_type>sensor_msgs/LaserScan</output_type>
-          <frame_name>${id}</frame_name>
-        </plugin>
+          <range><min>${minimum}</min><max>${maximum}</max><resolution>0.001</resolution></range></lidar>
+        <topic>${topic}</topic><gz_frame_id>${id}</gz_frame_id>
       </sensor>
     </gazebo>
   </xacro:macro>
@@ -52,25 +45,23 @@
       <always_on>true</always_on><update_rate>8</update_rate>
       <camera><horizontal_fov>0.35</horizontal_fov><image><width>8</width><height>8</height><format>R8G8B8</format></image>
         <clip><near>0.001</near><far>${far}</far></clip></camera>
-      <plugin name="${id}_optical" filename="libgazebo_ros_camera.so">
-        <camera_name>fossbot/sim/${id}</camera_name><frame_name>${frame}</frame_name>
-      </plugin>
+      <topic>/fossbot/sim/${id}/image_raw</topic><gz_frame_id>${frame}</gz_frame_id>
     </sensor></gazebo>
   </xacro:macro>
-  <xacro:range_probe id="ultrasonic" xyz="0.0405 0 0.0265" rpy="0 0 0" topic="/fossbot/sim/range/ultrasonic" minimum="0.02" maximum="4.0" halfangle="0.131" size="0.009 0.032 0.012" color="Grey"/>
+  <xacro:range_probe id="ultrasonic" xyz="0.0405 0 0.0265" rpy="0 0 0" topic="/fossbot/sim/range/ultrasonic" minimum="0.02" maximum="4.0" halfangle="0.131" size="0.009 0.032 0.012" color="0.57 0.60 0.62 1"/>
   <xacro:macro name="perimeter" params="side xyz angle">
-    <xacro:range_probe id="ir_${side}" xyz="${xyz}" rpy="0 0 ${angle}" topic="/fossbot/sim/range/${side}" minimum="0.015" maximum="0.30" halfangle="0.035" size="0.006 0.013 0.0044" color="Red"/>
+    <xacro:range_probe id="ir_${side}" xyz="${xyz}" rpy="0 0 ${angle}" topic="/fossbot/sim/range/${side}" minimum="0.015" maximum="0.30" halfangle="0.035" size="0.006 0.013 0.0044" color="0.9 0.04 0.04 1"/>
   </xacro:macro>
   <xacro:perimeter side="front_left"  xyz="0.028 0.0529 0.04325" angle="${pi/6}"/>
   <xacro:perimeter side="front_right" xyz="0.028 -0.0529 0.04325" angle="${-pi/6}"/>
   <xacro:perimeter side="side_left"   xyz="-0.04497 0.0787 0.04225" angle="${pi/2}"/>
   <xacro:perimeter side="side_right"  xyz="-0.04497 -0.0787 0.04225" angle="${-pi/2}"/>
   <xacro:macro name="floor_probe" params="side y">
-    <xacro:range_probe id="floor_${side}" xyz="0.01607 ${y} -0.0007" rpy="0 ${pi/2} 0" topic="/fossbot/sim/range/floor_${side}" minimum="0.002" maximum="0.04" halfangle="0.02" size="0.004 0.013 0.0044" color="Orange"/>
-    <xacro:light_probe id="floor_${side}" frame="floor_${side}" far="0.045"/>
+    <xacro:range_probe id="floor_${side}" xyz="0.01607 ${y} -0.0007" rpy="0 ${pi/2} 0" topic="/fossbot/sim/range/floor_${side}" minimum="0.002" maximum="0.04" halfangle="0.02" size="0.004 0.013 0.0044" color="1 0.4 0.04 1"/>
+    <xacro:light_probe id="floor_${side}" frame="floor_${side}" far="0.10"/>
   </xacro:macro>
   <xacro:floor_probe side="left" y="0.025"/><xacro:floor_probe side="center" y="0"/><xacro:floor_probe side="right" y="-0.025"/>
-  <xacro:hat_mount id="ldr" xyz="0.018 -0.042 0.082" rpy="0 -0.35 0" size="0.009 0.009 0.008" color="Yellow"/>
-  <xacro:hat_mount id="microphone" xyz="0.014 -0.053 0.083" rpy="0 -${pi/2} 0" size="0.009 0.009 0.009" color="Black"/>
+  <xacro:hat_mount id="ldr" xyz="0.018 -0.042 0.082" rpy="0 -0.35 0" size="0.009 0.009 0.008" color="0.9 0.85 0.05 1"/>
+  <xacro:hat_mount id="microphone" xyz="0.014 -0.053 0.083" rpy="0 -${pi/2} 0" size="0.009 0.009 0.009" color="0.035 0.035 0.035 1"/>
   <xacro:light_probe id="ldr" frame="ldr" far="12"/>
 </robot>

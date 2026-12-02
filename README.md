@@ -27,9 +27,66 @@ robot unchanged.
 +-----------------------------+            +-----------------------------+
 ```
 
-## Student Python interface
+## FOSSBot Classroom in VS Code
 
-The [FOSSBot Classroom VS Code extension](student-vscode/README.md) runs Python lessons against the physical Jazzy bridge or a native Humble Gazebo simulation. It includes a practice world, Nav2 navigation, wheel control, sensor access and a camera, map and odometry preview.
+Students can open a lesson, start its Gazebo world, run Python and watch the robot’s sensors from one VS Code window. On a PC that already has the extension and simulator installed, start at [Run the waypoint example](#run-the-waypoint-example).
+
+### Install on a classroom PC
+
+Use a Linux PC with VS Code 1.145 or later, Docker Engine and Docker Compose. Gazebo and RViz desktop windows use X11 or XWayland. Both targets use the same `fossbot_bridge:jazzy` image. It includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. From the repository root, build it once:
+
+```bash
+docker compose build
+```
+
+If your instructor supplied a **FOSSBot Classroom `.vsix`**, open the VS Code **Extensions** view, click **… → Install from VSIX…**, and select it. To package and install the extension from this checkout, use Node.js 22 and npm:
+
+```bash
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.0.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.11.0.vsix
+```
+
+### Run the waypoint example
+
+1. In VS Code, choose **File → Open Folder…**, open this repository and trust the workspace. In Explorer, open [waypoints.py](examples/03-waypoint-navigation/waypoints.py).
+2. Click the **FOSSBot Classroom** robot icon on the left. Under **Connection**, choose **Simulation · local lesson**, click **Connect**, and select `examples/03-waypoint-navigation/waypoints.world`. Wait for **Connected**. The plugin starts the simulator, map and navigation automatically.
+3. Under **Sensor views**, check **Camera**, **Lidar scan** and **Occupancy map**. They appear in **Live sensors** on the right. Leave **Gazebo window** and **RViz window** unchecked under **Desktop windows** to keep everything inside VS Code.
+4. Under **Lesson**, click **Run waypoints.py**. Watch the robot go around the barrier, visit two waypoints and return to the start. The task terminal prints the pose at each arrival. Click **Stop waypoints.py** to end a run early, or **Disconnect** when finished.
+
+![VS Code running waypoints.py with the Stop control on the left and the robot camera, lidar scan and occupancy map on the right](docs/media/waypoint-sensors.png)
+
+The orange barrier in the camera is the obstacle the robot drives around. These screenshots show the classroom workflow before the Gazebo Harmonic migration.
+
+| Follow the planned route in RViz | Drive through the HUA fifth floor in Gazebo |
+| --- | --- |
+| ![RViz with the robot, green planned path, red lidar returns and onboard camera inset](docs/media/rviz-navigation.png) | ![The simulated FOSSBot seen from behind in the scanned university corridor](docs/media/hua-corridor.png) |
+| The green line shows the plan. Red dots mark the surfaces the lidar sees. | The HUA lesson uses a 3D scan of a university corridor. |
+
+Use the same steps for the lidar stopping distance, camera colors, HAT sensors and HUA fifth-floor lessons. Use **Change target… → Local Gazebo world** to switch stages, then pair the new script with the `.world` of the same name in its folder. [All five lessons, notebooks and worlds](examples/README.md)
+
+### Run a lesson as a Jupyter notebook
+
+Each lesson also includes a notebook with a Matplotlib plot. For one-time setup, run the following from the repository root on the simulation PC.
+
+```bash
+code --install-extension ms-python.python
+code --install-extension ms-toolsai.jupyter
+/usr/bin/python3 student-vscode/install_notebook_kernel.py --domain 42
+```
+
+Connect to the lesson’s world as above. Open its notebook, such as [waypoints.ipynb](examples/03-waypoint-navigation/waypoints.ipynb), and choose **Select Kernel → Jupyter Kernel → FOSSBot Jazzy (domain 42)**. If VS Code shows recent kernels first, choose **Select Another Kernel**. Run the cells in order with **Shift+Enter**. The plot appears below its cell while the live sensor views update. Finish or stop any driving script before running the notebook.
+
+Scripts and notebooks run in Docker on the PC. Add any extra Python libraries to the shared Docker image and rebuild it so both can import them. If your classroom uses a different **FOSSBot Classroom › Sim Domain**, use that number when registering and selecting the kernel.
+
+![Camera colors notebook showing a Matplotlib plot of blue pixels by image column beside the live camera view of blue and red panels](docs/media/camera-notebook.png)
+
+In the camera colors lesson, the blue panel sits left of center. The plot measures that offset by counting blue pixels in each image column.
+
+### Connect to a physical robot
+
+Prepare the Pi once using [Robot setup](#robot-setup-once-per-robot). With the robot agent running and the PC on the same network, choose **Physical robot → Connect** in the Classroom panel and enter the Pi’s IP address. The plugin starts the Jazzy bridge and runs lesson scripts in Docker on the PC. Install extra libraries for those scripts in the bridge image.
+
+For a first hardware check, open [observe.py](student-vscode/examples/observe.py) and click **Run observe.py** to read the robot’s sensors. Hardware motion requires `robot.enable_motors()`. Waypoint navigation also requires Nav2 and localization running on the hardware ROS domain. For manual driving, Gazebo map saving and loading, and the Python API, see the [extension guide](student-vscode/README.md).
 
 ## Requirements
 

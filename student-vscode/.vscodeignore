@@ -3,3 +3,5 @@
 *.vsix
 bundle-description.js
 test/**
+sim/classroom-preview-*.so*
+sim/rviz-humble-*/**

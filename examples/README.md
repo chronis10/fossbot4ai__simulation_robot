@@ -1,6 +1,6 @@
 # FOSSBot lessons
 
-Open this folder in VS Code. Each lesson has a Python script, a Jupyter notebook and a Gazebo Classic world with the same filename stem. Open the script or notebook, choose **FOSSBot Classroom → Simulation · local lesson → Connect**, and select the matching world. For a script, click **Run** in the classroom panel. For a notebook, select the classroom kernel and press **Shift+Enter** to run a cell. To change stages, click **Disconnect** and select another world.
+Open this folder in VS Code. Each lesson has a Python script, a Jupyter notebook and a Gazebo Harmonic world with the same filename stem. Open the script or notebook, choose **FOSSBot Classroom → Simulation · local lesson → Connect**, and select the matching world. For a script, click **Run** in the classroom panel. For a notebook, select the classroom kernel and press **Shift+Enter** to run a cell. To change stages, click **Disconnect** and select another world.
 
 | Lesson | Stage | What to observe |
 | --- | --- | --- |
@@ -16,6 +16,6 @@ The HUA lesson includes its mesh and texture locally. Its corridor starts at (0,
 
 ## Teach a lesson as a notebook
 
-Open the **Notebook** link for the lesson above. Connect to the matching world in FOSSBot Classroom, then use **Select Kernel → Jupyter Kernel → FOSSBot Gazebo (domain N)**, matching **FOSSBot Classroom › Sim Domain** in VS Code settings. If the picker initially shows recent kernels, choose **Select Another Kernel**. Use **Shift+Enter** to run a cell. Each notebook includes a Matplotlib cell to explore the measurements collected in that lesson. Plots appear under the cells, while the usual live views keep updating. Run one driving activity at a time.
+Open the **Notebook** link for the lesson above. Connect to the matching world in FOSSBot Classroom, then use **Select Kernel → Jupyter Kernel → FOSSBot Jazzy (domain N)**, matching **FOSSBot Classroom › Sim Domain** in VS Code settings. If the picker initially shows recent kernels, choose **Select Another Kernel**. Use **Shift+Enter** to run a cell. Each notebook includes a Matplotlib cell to explore the measurements collected in that lesson. Plots appear under the cells, while the usual live views keep updating. Run one driving activity at a time.
 
-For a new teaching PC, install the Microsoft Python and Jupyter extensions in VS Code and make `ipykernel`, `jupyter_client`, Pillow, and Matplotlib available to Humble’s `/usr/bin/python3`. From the repository root, register the kernel once with `/usr/bin/python3 student-vscode/install_notebook_kernel.py --domain 42`. Use the simulation domain configured on that PC. Repeat the command if the checkout moves.
+For a new teaching PC, build the shared image with `docker compose build` and install the Microsoft Python and Jupyter extensions in VS Code. From the repository root, register the Docker kernel with `python3 student-vscode/install_notebook_kernel.py --domain 42`. Use the simulation domain configured on that PC. Repeat the command if the checkout moves.

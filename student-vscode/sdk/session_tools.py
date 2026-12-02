@@ -2,21 +2,30 @@
 import json
 import math
 import os
+from pathlib import Path
+from shutil import copyfile
 import sys
 import time
 from threading import Lock, Thread
+from tempfile import TemporaryDirectory
 
 import rclpy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from sensor_msgs.msg import Image, LaserScan
+import yaml
 
 
 def ready(node, classroom):
     waiting = {'odometry'}
     node.create_subscription(Odometry, '/odom', lambda _: waiting.discard('odometry'), qos_profile_sensor_data)
     if classroom:
-        waiting.add('map')
+        waiting.update(('camera', 'lidar', 'map'))
+        node.create_subscription(Image, '/camera/image_raw', lambda _: waiting.discard('camera'),
+                                 qos_profile_sensor_data)
+        node.create_subscription(LaserScan, '/scan', lambda _: waiting.discard('lidar'),
+                                 qos_profile_sensor_data)
         node.create_subscription(OccupancyGrid, '/map', lambda _: waiting.discard('map'),
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     deadline = time.monotonic() + 45
@@ -27,6 +36,21 @@ def ready(node, classroom):
 
 
 def load_map(node, filename):
+    # The server cannot see the helper's read-only mount for a browsed map.
+    # Hand it a self-contained copy from the directory shared with this session.
+    with TemporaryDirectory(dir=os.environ["FOSSBOT_SESSION_DIR"]) as stage:
+        source = Path(filename)
+        config = yaml.safe_load(source.read_text())
+        image = source.parent / config["image"]
+        staged_image = Path(stage) / ("occupancy" + image.suffix)
+        copyfile(image, staged_image)
+        config["image"] = staged_image.name
+        staged_map = Path(stage) / "map.yaml"
+        staged_map.write_text(yaml.safe_dump(config))
+        request_map(node, str(staged_map))
+
+
+def request_map(node, filename):
     from nav2_msgs.srv import LoadMap
     client = node.create_client(LoadMap, '/map_server/load_map')
     if not client.wait_for_service(timeout_sec=5):

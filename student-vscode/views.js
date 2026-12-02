@@ -1,7 +1,4 @@
 const vscode = require('vscode');
-const path = require('path');
-const fs = require('fs');
-const os = require('os');
 const { spawn } = require('child_process');
 const readline = require('readline');
 const { registerMonitor } = require('./sidebar');
@@ -33,12 +30,7 @@ function createViews(context, output, runtime) {
     });
     const changed = new vscode.EventEmitter();
     context.subscriptions.push(changed);
-    const root = context.extensionPath;
-    const script = path.join(root, 'sdk/preview.py');
-    const rvizLauncher = path.join(root, 'sim/open-rviz.sh');
-
-    const previewPlugin = path.join(root, 'sim', 'classroom-preview-' + os.machine() + '.so');
-    let gazeboInput, previewActive = false;
+    let previewActive = false;
     function canPreview(target) {
         return Boolean(process.env.DISPLAY && target && !target.hardware);
     }
@@ -49,45 +41,31 @@ function createViews(context, output, runtime) {
     }
 
     function launch(key, target) {
-        const { hardware, domain } = target;
+        const { hardware } = target;
         const [label] = views[key];
         const desktop = key === 'gazebo' || key === 'rviz';
+        const interactive = !hardware && ['environment', 'switches'].includes(key);
         let args;
         if (key === 'gazebo') {
-            args = ['gzclient'];
-            if (canPreview(target) && fs.existsSync(previewPlugin))
-                args.push('--gui-client-plugin', previewPlugin);
-            if (target.gazeboEnv) {
-                if (target.world) {
-                    const directory = path.dirname(target.world);
-                    const models = [directory, path.join(directory, 'models'), process.env.GAZEBO_MODEL_PATH];
-                    args.unshift('GAZEBO_MODEL_PATH=' + models.filter(Boolean).join(path.delimiter));
-                }
-                args.unshift('env', ...target.gazeboEnv);
-            }
+            args = ['/usr/bin/python3', '/classroom/sim/open-gazebo.py', ...(previewActive ? ['--sensors'] : [])];
         } else if (key === 'rviz') {
-            args = ['sh', hardware ? '/classroom/sim/open-rviz.sh' : rvizLauncher,
-                '--ros-args', '-p', 'use_sim_time:=' + !hardware];
+            args = ['sh', '/classroom/sim/open-rviz.sh', '--ros-args', '-p', 'use_sim_time:=' + !hardware];
         } else {
-            args = ['/usr/bin/python3', hardware ? '/classroom/sdk/preview.py' : script, key, ...(hardware ? ['--hardware'] : [])];
+            args = ['/usr/bin/python3', '/classroom/sdk/preview.py', key, ...(hardware ? ['--hardware'] : [])];
         }
-        const [bin, ...argv] = runtime(args, null, hardware, domain, desktop);
+        const [bin, ...argv] = runtime(args, target, { desktop, interactive });
         const child = spawn(bin, argv);
         function close() {
             if (open.get(key) !== close) return;
             open.delete(key);
             inputs.delete(key);
-            if (key === 'gazebo') { gazeboInput = undefined; previewActive = false; }
+            if (key === 'gazebo') previewActive = false;
             if (!desktop) monitor.remove(key);
             changed.fire();
             child.kill();
         }
         open.set(key, close);
-        if (key === 'gazebo' && canPreview(target)) {
-            gazeboInput = child.stdin;
-            gazeboInput.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
-        }
-        if (!hardware && ['environment', 'switches'].includes(key)) {
+        if (interactive) {
             inputs.set(key, child.stdin);
             child.stdin.on('error', error => { if (open.get(key) === close) output.appendLine(error.message); });
         }
@@ -138,14 +116,10 @@ function createViews(context, output, runtime) {
         get previewActive() { return previewActive; },
         togglePreview(target) {
             if (!canPreview(target)) return;
-            if (!fs.existsSync(previewPlugin)) {
-                vscode.window.showErrorMessage('Install the FOSSBot Classroom package built for this PC, or run sh student-vscode/build-preview.sh in the source checkout.');
-                return;
-            }
-            if (!open.has('gazebo')) launch('gazebo', target);
-            if (!gazeboInput?.writable) return;
-            previewActive = !previewActive;
-            gazeboInput.write(previewActive ? '1' : '0');
+            const show = !previewActive;
+            open.get('gazebo')?.();
+            previewActive = show;
+            launch('gazebo', target);
             changed.fire();
         },
         start(target) { apply(saved(), target); changed.fire(); },

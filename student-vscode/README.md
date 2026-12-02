@@ -6,24 +6,26 @@ On a configured classroom PC, students can start from VS Code without opening a 
 2. Choose **Simulation · practice world** and click **Connect**. The simulator, navigation and map start automatically, and selected sensor views open on the right.
 3. Open any lesson Python file in that folder and click the **Run** button with its filename. Click **Stop** to end the lesson or **Disconnect** to close the session.
 
-| Target | What starts | Requirements |
+Build the shared image once from the repository root with `docker compose build`. Both modes run ROS 2 Jazzy, Python, the live sensor views and optional desktop tools from that image. The classroom PC needs Docker and VS Code.
+
+| Target | What starts | Setup |
 | --- | --- | --- |
-| Gazebo practice world | The repository’s FOSSBot v2 CAD model, a wall, a known map and Nav2, on domain 42 | Native ROS 2 Humble, xacro, robot_state_publisher, gazebo_ros_pkgs, nav2_bringup, cv_bridge, tf2_ros and Python OpenCV. Gazebo Classic uses the PC display for camera rendering. |
-| Local Gazebo world | Starts the FOSSBot, sensors and Nav2 in a local Gazebo Classic .world or world-level .sdf file | Same requirements as the practice world. |
-| Existing Gazebo simulation | Attaches the lesson and preview to the selected ROS domain | A running Humble simulator using the topics below. Set **FOSSBot › Sim Domain** to match it. |
-| Physical robot | A Jazzy bridge in Docker on domain 43 | From the bridge repository run `docker compose build` once. Start the robot agent and enter the Pi's LAN IP or hostname. Stop any other hardware bridge using the same network ports first. |
+| Gazebo practice world | The FOSSBot v2 CAD model, a wall, a known map and Nav2 in Gazebo Harmonic | Simulation domain 42 by default. Camera rendering runs in the container. |
+| Local Gazebo world | FOSSBot, sensors and Nav2 in a local `.world` or world-level `.sdf` file | Select a stage from the lesson folder or browse for one. |
+| Existing Gazebo simulation | Attaches the lesson and preview to the selected ROS domain | Run a Jazzy simulation exposing the topics below. Match **Sim Domain** and, for the desktop Gazebo viewer, **Gz Partition**. |
+| Physical robot | The FOSSBot bridge in a container on domain 43 by default | Start the robot agent, stop any other hardware bridge on this PC and enter the Pi’s LAN address. |
 
 The simulator and hardware use separate configurable ROS domains. Open a Python file and choose **FOSSBot: Run Python Lesson**. Output and exceptions appear in the task terminal. Click **FOSSBot Views** in the status bar or run **FOSSBot: Choose Views**. Check the windows you want and press Enter. Before connecting, this saves your startup selection for the workspace. During a lesson, it opens or closes the selected views immediately. Leaving all boxes clear runs the lesson with no viewers.
 
-Gazebo and RViz open as independent desktop windows. The Gazebo viewer attaches to the practice world or to an existing Gazebo Classic server using the desktop environment’s GAZEBO_MASTER_URI. On hardware, RViz runs inside the Jazzy container and needs access to the desktop X display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar stacks feeds and adds columns as the sidebar widens. Use **Expand** for a single instrument. Drag the sidebar divider to give the images more room. The lidar preview keeps the robot’s nose up. Desktop RViz starts in **Orbit** with **Move Camera** selected. Drag the left mouse button to orbit and tilt, drag the middle button to pan, and scroll to zoom. Select **Overhead map** in the Views panel for the original top-down view. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
+Gazebo and RViz open as independent desktop windows using the Linux X11 or XWayland display. Open **FOSSBot Classroom** in the left activity bar for connection, lesson, navigation, stop and disconnect controls. Select cameras and sensors with the checkboxes. **Live sensors** in the right secondary sidebar stacks feeds and adds columns as the sidebar widens. Use **Expand** for a single instrument. Drag the sidebar divider to give the images more room. The lidar preview keeps the robot’s nose up. Desktop RViz starts in **Orbit** with **Move Camera** selected. Drag the left mouse button to orbit and tilt, drag the middle button to pan, and scroll to zoom. Select **Overhead map** in the Views panel for the original top-down view. A new workspace starts with camera, lidar and map selected. Existing workspaces keep their saved choices.
 
-Use **Disconnect** before changing targets.
+Use **Change target…** to switch between simulation and the physical robot. The extension stops the active lesson and backend before it starts the new target. It remembers the last robot address and prioritizes the most recent local world after the world matching the open lesson. Use **Disconnect** to finish a session.
 
 ## Local lessons and stages
 
-Open your lesson folder and its Python script. Choose **Simulation · local lesson → Connect** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. the **Run** button with its filename starts the lesson. Disconnect to switch stages. All five [classroom lessons](../examples/README.md) include a Python script and a Jupyter notebook. For a notebook, connect to its matching world, select the FOSSBot Gazebo kernel for your simulation domain and run cells with **Shift+Enter**.
+Open your lesson folder and its Python script. Choose **Simulation · local lesson → Connect** to list stages in the workspace or browse elsewhere. The world with the same directory and filename stem as the open script appears first. The **Run** button with its filename starts the lesson. Disconnect to switch stages. All five classroom lessons in `examples/` include a Python script and a Jupyter notebook. For a notebook, connect to its matching world, select the FOSSBot Jazzy kernel for your simulation domain and run cells with **Shift+Enter**.
 
-A local stage should contain a Gazebo Classic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Referenced Gazebo models can live in a sibling `models` folder or on GAZEBO_MODEL_PATH. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
+A local stage should contain a Gazebo Harmonic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Place referenced models beside the world or in its `models` folder so the container can read them. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments. For a world already running its own robot and ROS controllers, use **Existing Gazebo simulation**.
 
 ## Gazebo maps and manual driving
 
@@ -54,7 +56,7 @@ with Robot() as robot:
     robot.navigate(0.65, 0.0)
 ```
 
-The practice robot starts at the map origin, facing a wall about 1.45 m away. The Nav2 map server starts automatically and provides the 6 m reference grid on /classroom/base_map. The demo publishes the live grid on /map, starting with a surveyed area at the origin and a known wall. Gray cells outside that area start unexplored. Scans update the grid by clearing cells along lidar rays and marking their endpoints using the simulated robot pose. RViz overlays the latest scan points in red. RViz and the docked map view both follow these updates. The reference map on disk is preserved for the next lesson. Gazebo supplies world-referenced odometry with an identity map-to-odom transform in this exercise. For experiments on estimator drift, read the individual wheel and IMU measurements.
+The practice robot starts at the map origin, facing a wall about 1.45 m away. The Nav2 map server starts automatically and provides the 6 m reference grid on /classroom/base_map. The demo publishes the live grid on /map, starting with a surveyed area at the origin and a known wall. Gray cells outside that area start unexplored. Scans update the grid by clearing cells along lidar rays and marking their endpoints using the simulated robot pose. RViz overlays the latest scan points in red. RViz and the docked map view both follow these updates. The reference map on disk is preserved for the next lesson. Gazebo produces wheel odometry with the map and odometry frames aligned at the start. For experiments on estimator drift, read the individual wheel and IMU measurements.
 
 ## Python interface
 
@@ -74,7 +76,7 @@ The practice robot starts at the map origin, facing a wall about 1.45 m away. Th
 
 For hardware motion, explicitly call `robot.enable_motors()` first. Refresh wheel or velocity commands within 0.5 s during a control loop. The student hardware bridge stops forwarding stale commands after that interval. Disable motors with `robot.enable_motors(False)` after the exercise. Nav2 sends its own command stream. Start the hardware navigation and localization stack on the robot ROS domain when using navigation. Map preview reads the transient-local /map topic provided by SLAM or a map server.
 
-Lessons use the ROS distribution's system Python. The Jazzy Docker runner mounts the open lesson folder at /lesson, so sibling modules and saved results work inside that folder. On the PC the Humble runner uses /usr/bin/python3. To run from a Humble terminal outside VS Code, source Humble, add this extension's sdk directory to PYTHONPATH, set ROS_DOMAIN_ID to your simulator's domain, and run your script.
+Lessons use the Python interpreter in the shared Jazzy image. The plugin mounts the lesson workspace at the same path inside Docker. Sibling modules and saved results work in that folder. Add extra Python libraries to the image and rebuild it to use them from lessons and notebooks.
 
 ## Simulated HAT
 
@@ -89,20 +91,18 @@ Choose **Gazebo practice world** or **Local Gazebo world** for the v2 robot with
 | RGB LED | Use `set_rgb(red, green, blue)` with integer channels 0–255. |
 | OLED screen | Call `write_oled(text)` to display up to 168 characters, including line breaks. |
 
-With a classroom simulation connected, click **Show sensor overlay** under **Desktop windows**. It opens the Gazebo window if needed. The camera image appears in the corner, an outline shows the camera field of view near the robot, red lines mark sampled lidar returns, and the ultrasonic and IR fans follow their live readings. Click **Hide sensor overlay** to clear the overlay while the lesson runs. When attaching to an existing Gazebo Classic world, the preview expects the classroom model named `fossbot`.
+With a classroom simulation connected, click **Show sensor overlay** under **Desktop windows** to open Gazebo Harmonic with the onboard camera and the **Visualize lidar** tool. Refresh the topic list and select `/scan` or a scan under `/fossbot/sim/range/` to draw it in the scene. The RViz range displays show the perimeter, floor and ultrasonic beams together.
 
 The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the two gray transducers fit the round front openings for ultrasonic ranging. Yellow marks the LDR and black marks the microphone. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
 
 ## Install from source
 
-Build on the target Linux architecture with ROS 2 Humble Desktop (including RViz default plugins), the Gazebo Classic 11, OGRE and Qt 5 development headers, CMake, pkg-config and a C++ compiler. The VSIX bundles the Gazebo and RViz display plugins for that architecture. For physical-robot RViz, rebuild the repository’s Jazzy bridge image once to include the camera display.
-
-From the repository root, run:
+Build the image and package the extension from the repository root. Packaging uses Node.js 22 and npm.
 
 ```sh
-cd student-vscode
-npx --yes @vscode/vsce package --no-dependencies
-code --install-extension fossbot-classroom-0.10.7.vsix
+docker compose build
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.0.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.11.0.vsix
 ```
 
-To try the extension from a checkout, run `sh student-vscode/build-preview.sh` once, then run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` from the repository root.
+To test directly from a checkout, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` after building the image.

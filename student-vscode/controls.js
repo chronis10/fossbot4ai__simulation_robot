@@ -30,6 +30,7 @@ function classroomControls() {
     document.addEventListener('visibilitychange',() => { if (document.hidden) release(); });
     setInterval(() => { if (driving && held.size && document.activeElement === pad) keys(); },80);
     for (const id of ['run','stop','disconnect','sensorPreview']) el(id).onclick = () => send(id);
+    el('changeTarget').onclick = () => send('connect');
     el('connect').onclick = () => send('connect',el('mode').value);
     for (const id of ['save','load']) el(id).onclick = () => send('map',id);
     for (const id of ['keyboard','gamepad']) el(id).onclick = () => send('manual',id);
@@ -57,7 +58,8 @@ function classroomControls() {
         el('connection').textContent = d.connection || (d.connecting ? 'Starting…' : 'Disconnected');
         el('target').textContent = d.target;
         el('setup').hidden = connected; el('connect').disabled = d.connecting;
-        el('disconnect').hidden = !connected; el('disconnect').disabled = d.mapBusy;
+        el('changeTarget').hidden = !connected; el('changeTarget').disabled = d.connecting || d.mapBusy;
+        el('disconnect').hidden = !connected; el('disconnect').disabled = d.connecting || d.mapBusy;
         el('run').hidden = d.running; el('run').disabled = !d.canRun;
         el('run').textContent = d.filename ? '▶ Run '+d.filename : '▶ Run Python file';
         el('stop').hidden = !d.running; el('stop').disabled = d.stopping;

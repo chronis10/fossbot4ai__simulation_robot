@@ -28,7 +28,7 @@ async function saveMap(filename, run) {
         const stem = path.basename(filename,'.yaml');
         // Nav2 writes unknown pixels as 205/255. Keep their occupancy (~0.196) above the free threshold on reload.
         await run(['ros2','run','nav2_map_server','map_saver_cli','-t','/map','-f',path.join(staging,stem),
-            '--fmt','pgm','--free','0.19','--ros-args','-p','save_map_timeout:=10.0']);
+            '--fmt','pgm','--free','0.19','--ros-args','-p','save_map_timeout:=10.0'], staging);
         await fs.access(path.join(staging,stem+'.pgm'));
         await fs.access(path.join(staging,stem+'.yaml'));
         await fs.rename(staging,destination);

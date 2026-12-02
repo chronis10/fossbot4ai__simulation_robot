@@ -1,16 +1,17 @@
 const vscode = require('vscode');
 const path = require('path');
 
-async function chooseWorld(document) {
+async function chooseWorld(filename, lastWorld) {
     const files = await vscode.workspace.findFiles('**/*.{world,sdf}',
-        '**/{.git,node_modules,build,install,log}/**');
-    const paired = document && path.join(path.dirname(document.fileName), path.parse(document.fileName).name);
+        '**/{.git,node_modules,build,install,log,models}/**');
+    const paired = filename && path.join(path.dirname(filename), path.parse(filename).name);
     const items = files.map(uri => ({
         label: path.basename(uri.fsPath),
         description: vscode.workspace.asRelativePath(uri),
         uri,
+        recent: uri.fsPath === lastWorld,
         paired: path.join(path.dirname(uri.fsPath), path.parse(uri.fsPath).name) === paired,
-    })).sort((a, b) => Number(b.paired) - Number(a.paired) || a.description.localeCompare(b.description));
+    })).sort((a, b) => Number(b.paired) - Number(a.paired) || Number(b.recent) - Number(a.recent) || a.description.localeCompare(b.description));
     const browse = { label: 'Browse for a world…' };
     const choice = await vscode.window.showQuickPick([...items, browse], { title: 'Select a local Gazebo world',
         matchOnDescription: true, placeHolder: 'Choose a stage for this lesson' });

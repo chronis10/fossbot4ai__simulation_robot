@@ -3,17 +3,17 @@
   <xacro:include filename="$(arg description_dir)/urdf/fossbot.urdf.xacro"/>
   <xacro:include filename="hat.xacro"/>
 
-  <!-- Gazebo Classic uses Ogre material names for the CAD mesh colours. -->
+  <!-- Add SDF materials to the CAD mesh visuals. -->
   <xacro:macro name="paint" params="link color">
-    <gazebo reference="${link}"><material>Gazebo/${color}</material></gazebo>
+    <gazebo reference="${link}"><visual><material><ambient>${color}</ambient><diffuse>${color}</diffuse></material></visual></gazebo>
   </xacro:macro>
-  <xacro:paint link="top_1" color="Blue"/>
-  <xacro:paint link="left_fender_1" color="Blue"/>
-  <xacro:paint link="right_fender_1" color="Blue"/>
-  <xacro:paint link="wheel_v4_1" color="Black"/>
-  <xacro:paint link="wheel_v4__1__1" color="Black"/>
-  <xacro:paint link="lidar" color="Black"/>
-  <xacro:paint link="camera_link" color="Green"/>
+  <xacro:paint link="top_1" color="0.02 0.13 0.9 1"/>
+  <xacro:paint link="left_fender_1" color="0.02 0.13 0.9 1"/>
+  <xacro:paint link="right_fender_1" color="0.02 0.13 0.9 1"/>
+  <xacro:paint link="wheel_v4_1" color="0.035 0.035 0.035 1"/>
+  <xacro:paint link="wheel_v4__1__1" color="0.035 0.035 0.035 1"/>
+  <xacro:paint link="lidar" color="0.035 0.035 0.035 1"/>
+  <xacro:paint link="camera_link" color="0.02 0.75 0.16 1"/>
 
   <link name="camera_lens"><visual>
     <origin xyz="-0.0025 0 0" rpy="0 ${pi/2} 0"/>
@@ -23,7 +23,7 @@
   <joint name="camera_lens_mount" type="fixed">
     <parent link="camera_link"/><child link="camera_lens"/>
   </joint>
-  <xacro:paint link="camera_lens" color="DarkGrey"/>
+  <xacro:paint link="camera_lens" color="0.11 0.11 0.11 1"/>
 
   <!-- Allow a small resting contact patch on the tyres. -->
   <xacro:macro name="tyre_contact" params="link">
@@ -33,44 +33,37 @@
   <xacro:tyre_contact link="wheel_v4_1"/><xacro:tyre_contact link="wheel_v4__1__1"/>
   <gazebo reference="caster"><mu1>0</mu1><mu2>0</mu2></gazebo>
   <gazebo reference="lidar_scan_frame">
-    <sensor name="lidar" type="gpu_ray">
+    <sensor name="lidar" type="gpu_lidar">
       <always_on>true</always_on><update_rate>10</update_rate>
-      <ray>
+      <lidar>
         <scan><horizontal><samples>361</samples><min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal></scan>
         <range><min>0.12</min><max>10</max><resolution>0.01</resolution></range>
-      </ray>
-      <plugin name="lidar" filename="libgazebo_ros_ray_sensor.so">
-        <ros><remapping>~/out:=/scan</remapping></ros>
-        <output_type>sensor_msgs/LaserScan</output_type><frame_name>lidar_scan_frame</frame_name>
-      </plugin>
+      </lidar>
+      <topic>/scan</topic><gz_frame_id>lidar_scan_frame</gz_frame_id>
     </sensor>
   </gazebo>
   <gazebo reference="camera_link">
     <sensor name="camera" type="camera">
       <update_rate>10</update_rate>
-      <camera><horizontal_fov>1.1</horizontal_fov><image><width>320</width><height>240</height></image><clip><near>0.005</near><far>100</far></clip></camera>
-      <plugin name="camera" filename="libgazebo_ros_camera.so">
-        <camera_name>camera</camera_name><frame_name>camera_optical_frame</frame_name>
-      </plugin>
+      <camera><camera_info_topic>/camera/camera_info</camera_info_topic><horizontal_fov>1.1</horizontal_fov><image><width>320</width><height>240</height></image><clip><near>0.005</near><far>100</far></clip></camera>
+      <topic>/camera/image_raw</topic><gz_frame_id>camera_optical_frame</gz_frame_id>
     </sensor>
   </gazebo>
   <gazebo reference="base_link">
     <sensor name="imu" type="imu">
       <always_on>true</always_on><update_rate>30</update_rate>
-      <plugin name="imu" filename="libgazebo_ros_imu_sensor.so">
-        <frame_name>base_link</frame_name><ros><remapping>~/out:=/imu/data_raw</remapping></ros>
-      </plugin>
+      <topic>/imu/data_raw</topic><gz_frame_id>base_link</gz_frame_id>
     </sensor>
   </gazebo>
   <gazebo>
-    <plugin name="drive" filename="libgazebo_ros_diff_drive.so">
+    <plugin name="gz::sim::systems::DiffDrive" filename="gz-sim-diff-drive-system">
       <left_joint>Revolute 20</left_joint><right_joint>Revolute 21</right_joint>
-      <wheel_separation>0.1866</wheel_separation><wheel_diameter>0.07048</wheel_diameter>
-      <publish_odom>true</publish_odom><publish_odom_tf>true</publish_odom_tf>
-      <robot_base_frame>base_footprint</robot_base_frame><update_rate>30</update_rate>
+      <wheel_separation>0.1866</wheel_separation><wheel_radius>0.03524</wheel_radius>
+      <topic>/cmd_vel</topic><odom_topic>/odom</odom_topic><tf_topic>/tf</tf_topic>
+      <frame_id>odom</frame_id><child_frame_id>base_footprint</child_frame_id><odom_publish_frequency>30</odom_publish_frequency>
     </plugin>
-    <plugin name="encoders" filename="libgazebo_ros_joint_state_publisher.so">
-      <joint_name>Revolute 20</joint_name><joint_name>Revolute 21</joint_name><update_rate>30</update_rate>
+    <plugin name="gz::sim::systems::JointStatePublisher" filename="gz-sim-joint-state-publisher-system">
+      <joint_name>Revolute 20</joint_name><joint_name>Revolute 21</joint_name><topic>/joint_states</topic>
     </plugin>
   </gazebo>
 </robot>

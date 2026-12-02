@@ -11,29 +11,33 @@ const { createManual } = require('./manual');
 const { chooseWorld } = require('./worlds');
 const { registerControls } = require('./sidebar');
 const { createViews } = require('./views');
+const { createRuntime, image } = require('./runtime');
 
 function activate(context) {
     const root = context.extensionPath;
     const output = vscode.window.createOutputChannel('FOSSBot Classroom');
     context.subscriptions.push(output);
     let target, backend, lesson, connecting = false, mapBusy = false;
+    const runtime = createRuntime(root);
     const viewers = createViews(context, output, runtime);
     let doc, activeFile, stopping = false, lastStatus = '';
     const pids = new Map();
     function helper(session, action, ...args) {
-        const script = session.hardware ? '/classroom/sdk/session_tools.py' : path.join(root,'sdk/session_tools.py');
-        return runtime(['/usr/bin/python3',script,action,...args], null, session.hardware, session.domain, false, action === 'drive');
+        return runtime(['/usr/bin/python3', '/classroom/sdk/session_tools.py', action, ...args], session, {
+            interactive: action === 'drive',
+            read: action === 'load' ? [path.dirname(args[0])] : [],
+        });
     }
     const manual = createManual(helper, () => refresh(), output);
     const refresh = registerControls(context, viewers, () => target, () => ({
         running: Boolean(activeFile), stopping, connecting, mapBusy, manualMode: manual.mode, manualReady: manual.ready,
         filename: activeFile || (doc && !doc.isClosed ? path.basename(doc.fileName) : ''),
-        connection: target?.connection, mapStatus: target?.mapStatus, managed: Boolean(target?.gazeboEnv), ready: target?.ready,
+        connection: target?.connection, mapStatus: target?.mapStatus, managed: Boolean(target?.directory), ready: target?.ready,
         status: activeFile ? (stopping ? 'Stopping ' : 'Running ') + activeFile :
             (!target ? 'Choose a connection to begin.' : !target.ready ? target.connection : manual.mode ? 'Manual driving is active.' : lastStatus ||
              (doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri) ?
                  'Ready to run ' + path.basename(doc.fileName) : 'Open a Python file in your lesson folder.')),
-        canRun: Boolean(target?.ready && !mapBusy && !manual.mode && doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri)),
+        canRun: Boolean(!connecting && target?.ready && !mapBusy && !manual.mode && doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri)),
     }), manual);
     context.subscriptions.push(vscode.window.onDidChangeWindowState(state => { if (!state.focused) manual.stop(); }));
     function currentEditor(editor) {
@@ -66,24 +70,6 @@ function activate(context) {
         }));
     }
 
-    function runtime(args, folder, hardware, domain, desktop = false, interactive = false) {
-        if (hardware) {
-            const mounts = ['-v', root + ':/classroom:ro'];
-            if (desktop) {
-                mounts.push('-e', 'DISPLAY', '-e', 'QT_X11_NO_MITSHM=1', '-v', '/tmp/.X11-unix:/tmp/.X11-unix:ro');
-                const auth = process.env.XAUTHORITY || path.join(os.homedir(), '.Xauthority');
-                if (fs.existsSync(auth)) mounts.push('-v', auth + ':/tmp/.Xauthority:ro', '-e', 'XAUTHORITY=/tmp/.Xauthority');
-            }
-            if (folder) mounts.push('-v', folder + ':/lesson', '-w', '/lesson');
-            return ['docker', 'run', ...(interactive ? ['-i'] : []), '--rm', '--init', '--network=host', '--ipc=host',
-                '--user', process.getuid() + ':' + process.getgid(), '-e', 'HOME=/tmp',
-                '-e', 'ROS_DOMAIN_ID=' + domain, ...mounts, 'fossbot_bridge:jazzy',
-                'bash', '-c', 'export PYTHONPATH="/classroom/sdk:${PYTHONPATH}"; exec "$@"', '_', ...args];
-        }
-        return ['bash', '-c', 'source /opt/ros/humble/setup.bash && export PYTHONPATH="$1/sdk:${PYTHONPATH}" ROS_DOMAIN_ID="$2"; shift 2; exec "$@"',
-            '_', root, String(domain), ...args];
-    }
-
     async function task(name, argv, cwd) {
         const run = new vscode.ProcessExecution(argv[0], argv.slice(1), { cwd });
         const item = new vscode.Task({type:'fossbotClassroom', name},vscode.TaskScope.Workspace,name,'FOSSBot',run);
@@ -91,46 +77,61 @@ function activate(context) {
         return vscode.tasks.executeTask(item);
     }
 
+    const modes = ['Gazebo practice world', 'Local Gazebo world', 'Existing Gazebo simulation', 'Physical robot'];
     async function connect(mode) {
-        if (target || connecting) throw new Error('Disconnect before choosing another connection.');
-        if (lesson) throw new Error('Finish or terminate the running lesson before switching.');
-        if (!mode) return;
-        output.appendLine('Selected ' + mode);
+        if (!mode || connecting) return;
+        if (mapBusy) throw new Error('Wait for the map operation to finish before changing targets.');
         const hardware = mode === 'Physical robot';
         const domain = config().get(hardware ? 'robotDomain' : 'simDomain');
         if (config().get('robotDomain') === config().get('simDomain'))
             throw new Error('Choose different robot and simulator ROS domains in Settings.');
-        let args, world, gazeboEnv, host;
-        if (hardware) {
-            host = await vscode.window.showInputBox({ prompt: 'Robot IP address or hostname',
-                value: context.workspaceState.get('host', ''), validateInput: v =>
-                    /^[a-z0-9][a-z0-9.-]*$/i.test(v) ? null : 'Enter an IPv4 address or hostname' });
-            if (!host) return;
-            await context.workspaceState.update('host', host);
-            args = ['ros2', 'launch', 'fossbot_bridge', 'bringup.launch.py', 'robot_host:=' + host,
-                'use_dashboard:=false', 'command_timeout_s:=0.5'];
-        } else if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
-            if (mode === 'Local Gazebo world') {
-                world = await chooseWorld(doc);
-                if (!world) return;
-            }
-            // Classic routes poses by master URI, but discovers /scene_info through Ignition.
-            gazeboEnv = ['GAZEBO_MASTER_URI=http://localhost:' + (11400 + domain),
-                'IGN_PARTITION=fossbot-classroom-' + randomUUID()];
-            args = ['env', ...gazeboEnv, ...(world ? ['FOSSBOT_WORLD=' + world.fsPath] : []), 'ros2', 'launch',
-                path.join(root, 'sim/classroom.launch.py'), 'desktop:=false'];
-        }
-        if (backend) throw new Error('Terminate the current FOSSBot connection task before switching.');
-        if (connecting || target) return;
+        let directory;
         connecting = true;
         refresh();
         try {
-            if (args) backend = await task('Connection', runtime(args, null, hardware, domain));
-            const session = target = { hardware, domain, mode, host, gazeboEnv, world: world?.fsPath,
-                connection: hardware ? 'Waiting for robot odometry…' : 'Waiting for simulation…' };
+            let args, world, host;
+            if (hardware) {
+                host = await vscode.window.showInputBox({ prompt: 'Robot IP address or hostname',
+                    value: context.workspaceState.get('host', ''), validateInput: v =>
+                        /^[a-z0-9][a-z0-9.-]*$/i.test(v) ? null : 'Enter an IPv4 address or hostname' });
+                if (!host) return;
+                await context.workspaceState.update('host', host);
+                args = ['ros2', 'launch', 'fossbot_bridge', 'bringup.launch.py', 'robot_host:=' + host,
+                    'use_dashboard:=false', 'command_timeout_s:=0.5'];
+            } else if (mode === 'Gazebo practice world' || mode === 'Local Gazebo world') {
+                if (mode === 'Local Gazebo world') {
+                    const notebook = vscode.window.activeNotebookEditor?.notebook.uri;
+                    world = await chooseWorld(notebook?.scheme === 'file' ? notebook.fsPath : doc?.fileName,
+                        context.workspaceState.get('lastWorld'));
+                    if (!world) return;
+                    await context.workspaceState.update('lastWorld', world.fsPath);
+                }
+                args = ['ros2', 'launch', '/classroom/sim/classroom.launch.py'];
+            }
+            try {
+                const { stdout } = await exec('docker', ['image', 'inspect', '--format',
+                    '{{ index .Config.Labels "org.fossbot.classroom" }}', image], {timeout: 5000});
+                if (stdout.trim() !== 'jazzy-harmonic') throw new Error('Image needs rebuilding');
+            } catch (error) {
+                output.appendLine(error.message);
+                throw new Error('Start Docker and run docker compose build from the FOSSBot repository.');
+            }
+            await disconnect();
+            if (!hardware && args) directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fossbot-classroom-'));
+            const session = {
+                name: 'fossbot-classroom-' + randomUUID(),
+                hardware, domain, mode, host, directory, world: world?.fsPath,
+                partition: config().get('gzPartition'),
+                connection: hardware ? 'Waiting for robot odometry…' : 'Waiting for simulation…',
+            };
+            if (directory) session.partition = session.name;
+            lastStatus = '';
+            output.appendLine('Selected ' + mode);
+            if (args) backend = await task('Connection', runtime(args, session, { name: session.name }));
+            target = session;
             viewers.start(session);
             refresh();
-            const [bin,...argv] = helper(session, 'ready', gazeboEnv ? 'classroom' : 'robot');
+            const [bin,...argv] = helper(session, 'ready', directory ? 'classroom' : 'robot');
             exec(bin, argv, {timeout:55000}).then(() => {
                 if (target === session) { session.ready = true; session.connection = 'Connected'; refresh(); }
             }).catch(error => {
@@ -141,16 +142,22 @@ function activate(context) {
             });
             if (viewers.options(session).some(v => v.picked && !['rviz','gazebo'].includes(v.id)))
                 await vscode.commands.executeCommand('fossbotClassroom.sensors.focus', {preserveFocus:true});
-        } finally { connecting = false; refresh(); }
+        } finally {
+            if (target?.directory !== directory && directory) fs.rmSync(directory, { recursive: true, force: true });
+            connecting = false;
+            refresh();
+        }
     }
 
-    const modes = ['Gazebo practice world', 'Local Gazebo world', 'Existing Gazebo simulation', 'Physical robot'];
-    command('fossbotClassroom.connect', async mode => connect(modes.includes(mode) ? mode : await vscode.window.showQuickPick(modes)));
+    command('fossbotClassroom.connect', async mode => {
+        if (connecting) return;
+        await connect(modes.includes(mode) ? mode : await vscode.window.showQuickPick(modes, {title:'Choose a FOSSBot target'}));
+    });
 
     command('fossbotClassroom.manual', async mode => {
         if (mode === 'stop') return manual.stop();
         const session = selected();
-        if (!session.ready || activeFile || mapBusy || manual.mode) return;
+        if (connecting || !session.ready || activeFile || mapBusy || manual.mode) return;
         let device;
         if (mode === 'gamepad') {
             const devices = fs.existsSync('/dev/input') ? fs.readdirSync('/dev/input').filter(v => /^js\d+$/.test(v)) : [];
@@ -163,7 +170,7 @@ function activate(context) {
     });
     command('fossbotClassroom.map', async action => {
         const session = selected();
-        if (!['save','load'].includes(action) || !session.gazeboEnv || !session.ready || mapBusy) return;
+        if (connecting || !['save','load'].includes(action) || !session.directory || !session.ready || mapBusy) return;
         if (action === 'load' && (activeFile || manual.mode)) return;
         const folder = vscode.workspace.getWorkspaceFolder(doc?.uri || vscode.Uri.file(root)) || vscode.workspace.workspaceFolders?.[0];
         if (!folder) throw new Error('Open a lesson folder to use maps.');
@@ -177,7 +184,9 @@ function activate(context) {
                 try { await exec(bin,args,{timeout:25000}); }
                 catch (e) { output.appendLine(e.message); throw new Error(e.stderr?.trim().split('\n').pop() || 'Map operation failed. See FOSSBot Classroom in Output.'); }
             }
-            if (action === 'save') await saveMap(file, args => execute(runtime(args,null,false,session.domain)));
+            if (action === 'save') {
+                await saveMap(file, (args, staging) => execute(runtime(args, session, { write: [staging] })));
+            }
             else await execute(helper(session,'load',file));
             session.mapStatus = (action === 'save' ? 'Saved · ' : 'Active base map · ') + vscode.workspace.asRelativePath(file);
         } catch (e) { session.mapStatus = e.message; throw e; }
@@ -185,14 +194,14 @@ function activate(context) {
     });
 
     async function startScript(name, file, folder) {
-        if (manual.mode || mapBusy) throw new Error('Finish manual driving or the map operation before running the lesson.');
+        if (connecting || manual.mode || mapBusy) throw new Error('Finish switching targets, manual driving or the map operation before running the lesson.');
         if (activeFile) throw new Error('A script is already running.');
         activeFile = path.basename(file);
         lastStatus = '';
         refresh();
         try {
-            lesson = await task(name, runtime(['/usr/bin/python3', '-u', file], folder,
-                target.hardware, target.domain), folder);
+            lesson = await task(name, runtime(['/usr/bin/python3', '-u', file], target,
+                { write: folder ? [folder] : [], cwd: folder === root ? '/classroom' : folder }), folder);
         } catch (error) {
             activeFile = undefined;
             lastStatus = 'Could not start the script.';
@@ -208,7 +217,7 @@ function activate(context) {
         if (!target) await connect('Gazebo practice world');
         const file = path.join(root, 'examples/navigation.py');
         await vscode.window.showTextDocument(vscode.Uri.file(file), vscode.ViewColumn.One);
-        await startScript('Navigation demo', file, null);
+        if (target) await startScript('Navigation demo', '/classroom/examples/navigation.py', null);
     });
 
     function selected() {
@@ -216,7 +225,7 @@ function activate(context) {
         return target;
     }
 
-    command('fossbotClassroom.stop', () => {
+    function stopLesson() {
         const execution = lesson;
         if (!execution || stopping) return;
         stopping = true;
@@ -227,29 +236,70 @@ function activate(context) {
         try { process.kill(pid, 'SIGINT'); }
         catch { return execution.terminate(); }
         setTimeout(() => { if (lesson === execution) execution.terminate(); }, 5000);
-    });
-    command('fossbotClassroom.disconnect', () => {
-        if (mapBusy) return;
+    }
+
+    function waitForEnd(execution, stop) {
+        return new Promise((resolve, reject) => {
+            const listener = vscode.tasks.onDidEndTask(event => {
+                if (event.execution !== execution) return;
+                clearTimeout(timeout);
+                listener.dispose();
+                resolve();
+            });
+            const timeout = setTimeout(() => {
+                listener.dispose();
+                reject(new Error('The previous FOSSBot task did not stop. Terminate it and try again.'));
+            }, 12000);
+            stop();
+        });
+    }
+
+    async function disconnect() {
         manual.stop();
-        lesson?.terminate();
-        if (backend) backend.terminate();
-        else { target = undefined; viewers.close(); refresh(); }
+        if (lesson) await waitForEnd(lesson, stopLesson);
+        if (backend) {
+            const execution = backend;
+            await waitForEnd(execution, () => {
+                exec('docker', ['stop', '--time', '6', target.name], {timeout:9000})
+                    .catch(() => execution.terminate());
+            });
+        } else {
+            target = undefined;
+            viewers.close();
+            refresh();
+        }
+    }
+
+    command('fossbotClassroom.stop', stopLesson);
+    command('fossbotClassroom.disconnect', async () => {
+        if (connecting || mapBusy) return;
+        connecting = true;
+        refresh();
+        try { await disconnect(); }
+        finally { connecting = false; refresh(); }
     });
 
     command('fossbotClassroom.run', async () => {
         if (!selected().ready) throw new Error('Wait for the connection to become ready.');
-        const { hardware, domain } = selected();
         if (lesson) throw new Error('A lesson is already running.');
 
         const folder = doc && vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath;
         if (!folder || doc.uri.scheme !== 'file' || doc.languageId !== 'python')
             throw new Error('Open a Python file in your lesson folder.');
         if (doc.isDirty && !await doc.save()) return;
-        const file = hardware ? path.join('/lesson', path.relative(folder, doc.fileName)) : doc.fileName;
+        const file = folder === root ? path.posix.join('/classroom', path.relative(root, doc.fileName)) : doc.fileName;
         await startScript('Python lesson', file, folder);
     });
     context.subscriptions.push(vscode.tasks.onDidEndTask(({ execution }) => {
-        if (execution === backend) { manual.stop(); backend = target = undefined; viewers.close(); lesson?.terminate(); refresh(); }
+        if (execution === backend) {
+            const directory = target?.directory;
+            manual.stop();
+            backend = target = undefined;
+            viewers.close();
+            lesson?.terminate();
+            if (directory) fs.rmSync(directory, { recursive: true, force: true });
+            refresh();
+        }
         if (execution === lesson) {
             lesson = activeFile = undefined;
             stopping = false;

@@ -50,7 +50,7 @@ function registerControls(context, viewers, getTarget, getScript, manual) {
                 </style><section><h3>Connection</h3><div id="connection" role="status"></div><p id="target"></p>
                 <div id="setup"><label for="mode">Target</label><select id="mode"><option value="Local Gazebo world">Simulation · local lesson</option>
                 <option value="Gazebo practice world">Simulation · practice world</option><option value="Existing Gazebo simulation">Existing simulation</option>
-                <option>Physical robot</option></select><button id="connect">Connect</button></div><button hidden id="disconnect">Disconnect</button></section>
+                <option>Physical robot</option></select><button id="connect">Connect</button></div><button hidden id="changeTarget">Change target…</button><button hidden id="disconnect">Disconnect</button></section>
                 <section><h3>Lesson</h3><p id="status" role="status"></p><button disabled id="run">▶ Run Python file</button><button id="stop" hidden></button></section>
                 <details open><summary>Sensor views</summary><div id="views"></div></details>
                 <details><summary>Desktop windows</summary><div id="windows"></div><button id="sensorPreview" hidden></button></details>
