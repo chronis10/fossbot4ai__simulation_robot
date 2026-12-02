@@ -26,7 +26,7 @@ function registerControls(context, viewers, getTarget, getScript, manual) {
                 const action = message?.action;
                 if (action === 'keys' && Date.now()-message.stamp < 250 && Array.isArray(message.value)) return manual.keyboard(...message.value);
                 if (action === 'sensorPreview') return viewers.togglePreview(getTarget());
-                if (['connect','disconnect','run','stop','manual','map'].includes(action))
+                if (['connect','disconnect','run','stop','terminal','manual','map'].includes(action))
                     return vscode.commands.executeCommand('fossbotClassroom.' + action, message.value);
                 const target = getTarget();
                 const options = viewers.options(target);
@@ -45,13 +45,19 @@ function registerControls(context, viewers, getTarget, getScript, manual) {
                 button,select{font:inherit;width:100%;margin:3px 0;padding:5px;border:1px solid var(--vscode-contrastBorder,transparent);cursor:pointer}
                 select{color:var(--vscode-dropdown-foreground);background:var(--vscode-dropdown-background)}
                 button{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}
-                #connect,#run,#stop,#endDrive{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}
+                .start,.stop{font-weight:600;color:#fff;border-radius:4px}
+                .start{background:#1d6b46}.start:hover:not(:disabled){background:#237b52}
+                .stop{background:#a83244}.stop:hover:not(:disabled){background:#bb3b50}
+                #endDrive,body.vscode-high-contrast .start,body.vscode-high-contrast .stop,
+                body.vscode-high-contrast-light .start,body.vscode-high-contrast-light .stop{
+                    background:var(--vscode-button-background);color:var(--vscode-button-foreground)}
                 button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:1px}
                 </style><section><h3>Connection</h3><div id="connection" role="status"></div><p id="target"></p>
                 <div id="setup"><label for="mode">Target</label><select id="mode"><option value="Local Gazebo world">Simulation · local lesson</option>
-                <option value="Gazebo practice world">Simulation · practice world</option><option value="Existing Gazebo simulation">Existing simulation</option>
-                <option>Physical robot</option></select><button id="connect">Connect</button></div><button hidden id="changeTarget">Change target…</button><button hidden id="disconnect">Disconnect</button></section>
-                <section><h3>Lesson</h3><p id="status" role="status"></p><button disabled id="run">▶ Run Python file</button><button id="stop" hidden></button></section>
+                <option>Physical robot</option></select><button id="connect" class="start">Connect</button></div>
+                <button hidden id="changeTarget">Change target…</button><button hidden id="disconnect" class="stop">Disconnect</button>
+                <button hidden id="terminal">Open container terminal</button></section>
+                <section><h3>Lesson</h3><p id="status" role="status"></p><button disabled id="run" class="start">▶ Run Python file</button><button id="stop" class="stop" hidden></button></section>
                 <details open><summary>Sensor views</summary><div id="views"></div></details>
                 <details><summary>Desktop windows</summary><div id="windows"></div><button id="sensorPreview" hidden></button></details>
                 <details id="maps" hidden><summary>Gazebo maps</summary><p id="mapStatus" role="status"></p><button id="save">Save current map</button><button id="load">Load base map</button></details>

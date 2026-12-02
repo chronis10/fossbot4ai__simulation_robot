@@ -3,7 +3,7 @@
   "displayName": "FOSSBot Classroom",
   "description": "Run Python lessons and preview a FOSSBot robot or Gazebo simulation.",
   "publisher": "fossbot-local",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "license": "MIT",
   "engines": { "vscode": "^1.145.0" },
   "categories": ["Education"],
@@ -25,16 +25,22 @@
     ],
     "commands": [
       { "command": "fossbotClassroom.views", "title": "FOSSBot: Choose Views" },
-      { "command": "fossbotClassroom.demo", "title": "FOSSBot: Start Gazebo Navigation Demo" },
       { "command": "fossbotClassroom.connect", "title": "FOSSBot: Select Connection" },
-      { "command": "fossbotClassroom.run", "title": "FOSSBot: Run Python Lesson" },
+      { "command": "fossbotClassroom.run", "title": "FOSSBot: Run Python Lesson", "icon": "$(debug-start)", "enablement": "fossbotClassroom.canRun" },
+      { "command": "fossbotClassroom.stop", "title": "FOSSBot: Stop Python Lesson", "icon": "$(debug-stop)", "enablement": "fossbotClassroom.lessonRunning && !fossbotClassroom.lessonStopping" },
+      { "command": "fossbotClassroom.terminal", "title": "FOSSBot: Open Container Terminal", "enablement": "fossbotClassroom.hasContainer" },
       { "command": "fossbotClassroom.preview", "title": "FOSSBot: Open Robot Preview" }
     ],
+    "menus": {
+      "editor/title": [
+        { "command": "fossbotClassroom.run", "when": "resourceLangId == python && resourceScheme == file && !fossbotClassroom.lessonRunning", "group": "navigation@10" },
+        { "command": "fossbotClassroom.stop", "when": "fossbotClassroom.lessonRunning", "group": "navigation@10" }
+      ]
+    },
     "configuration": {
       "title": "FOSSBot Classroom",
       "properties": {
         "fossbotClassroom.simDomain": { "type": "integer", "default": 42, "minimum": 0, "maximum": 101, "description": "ROS domain of the Jazzy simulation." },
-        "fossbotClassroom.gzPartition": { "type": "string", "default": "fossbot", "description": "Gazebo Transport partition for an existing simulation." },
         "fossbotClassroom.robotDomain": { "type": "integer", "default": 43, "minimum": 0, "maximum": 101, "description": "Separate ROS domain for the Jazzy hardware bridge." }
       }
     }

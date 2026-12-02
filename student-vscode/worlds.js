@@ -3,7 +3,7 @@ const path = require('path');
 
 async function chooseWorld(filename, lastWorld) {
     const files = await vscode.workspace.findFiles('**/*.{world,sdf}',
-        '**/{.git,node_modules,build,install,log,models}/**');
+        '**/{.git,node_modules,build,install,log,models,student-vscode}/**');
     const paired = filename && path.join(path.dirname(filename), path.parse(filename).name);
     const items = files.map(uri => ({
         label: path.basename(uri.fsPath),

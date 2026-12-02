@@ -42,8 +42,8 @@ docker compose build
 If your instructor supplied a **FOSSBot Classroom `.vsix`**, open the VS Code **Extensions** view, click **… → Install from VSIX…**, and select it. To package and install the extension from this checkout, use Node.js 22 and npm:
 
 ```bash
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.0.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.11.0.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.1.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.11.1.vsix
 ```
 
 ### Run the waypoint example
@@ -51,7 +51,9 @@ code --install-extension student-vscode/fossbot-classroom-0.11.0.vsix
 1. In VS Code, choose **File → Open Folder…**, open this repository and trust the workspace. In Explorer, open [waypoints.py](examples/03-waypoint-navigation/waypoints.py).
 2. Click the **FOSSBot Classroom** robot icon on the left. Under **Connection**, choose **Simulation · local lesson**, click **Connect**, and select `examples/03-waypoint-navigation/waypoints.world`. Wait for **Connected**. The plugin starts the simulator, map and navigation automatically.
 3. Under **Sensor views**, check **Camera**, **Lidar scan** and **Occupancy map**. They appear in **Live sensors** on the right. Leave **Gazebo window** and **RViz window** unchecked under **Desktop windows** to keep everything inside VS Code.
-4. Under **Lesson**, click **Run waypoints.py**. Watch the robot go around the barrier, visit two waypoints and return to the start. The task terminal prints the pose at each arrival. Click **Stop waypoints.py** to end a run early, or **Disconnect** when finished.
+4. Click **Run waypoints.py** under **Lesson** or use the play icon at the top right of the Python editor. Watch the robot go around the barrier, visit two waypoints and return to the start. The task terminal prints the pose at each arrival. Click **Stop waypoints.py** or the editor’s square stop icon to end a run early. Use **Disconnect** when finished.
+
+Choose **Open container terminal** under **Connection** to open a shell in the active Jazzy container.
 
 ![VS Code running waypoints.py with the Stop control on the left and the robot camera, lidar scan and occupancy map on the right](docs/media/waypoint-sensors.png)
 
