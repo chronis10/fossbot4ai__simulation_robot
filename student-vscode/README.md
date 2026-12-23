@@ -124,6 +124,8 @@ The colored blocks mark the sensing faces on the classroom CAD model. The four r
 
 The same calls and views work on the robot. The physical bridge's `fossbot_hat` node publishes the real sensors on `/fossbot/hat/state`, so a lesson written in the simulator runs unchanged. Connect with **Physical robot** and select **Proximity sensors**, **Floor IR**, **Light and sound**, **Switches** or **RGB LED**. The readings differ from the simulator in these ways:
 
+![FOSSBot Classroom connected to a physical robot, with live proximity, floor IR, light and sound, switch and RGB LED views from the robot's HAT](../docs/media/robot-hat-sensors.png)
+
 | Reading | On the robot |
 | --- | --- |
 | `get_distance("ultrasonic")` | HC-SR04 range, up to 4 m, or `math.inf` with nothing in range. Raises an error if the sensor does not answer. |

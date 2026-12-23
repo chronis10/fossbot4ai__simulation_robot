@@ -1,4 +1,4 @@
-"""Read the simulated proximity, floor, light and sound sensors."""
+"""Read the proximity, floor, light and sound sensors in the simulator or on the robot."""
 
 from fossbot import Robot
 

@@ -100,7 +100,9 @@ In the camera colors lesson, the blue panel sits left of center. The plot measur
 
 Prepare the Pi once using [Robot setup](#robot-setup-once-per-robot). Put the PC and the Pi on the same network and start the robot agent. In the Classroom panel, choose **Physical robot → Connect**, or choose **Change target… → Physical robot** from an active session. Enter the Pi’s IP address. The plugin starts the Jazzy bridge on the PC.
 
-For a first hardware check, open [observe.py](student-vscode/examples/observe.py) and click **Run observe.py** to read the robot’s sensors. Hardware motion requires `robot.enable_motors()`. Waypoint navigation also requires Nav2 and localization running on the hardware ROS domain. For manual driving, Gazebo map saving and loading, and the Python API, see the [extension guide](student-vscode/README.md).
+For a first hardware check, open [observe.py](student-vscode/examples/observe.py) and click **Run observe.py** to read the robot’s sensors. The HAT views work on the robot too: select **Proximity sensors**, **Floor IR**, **Light and sound**, **Switches** and **RGB LED** under **Sensor views** to watch its real IR, ultrasonic, line, light, microphone and switch readings. The [HAT lesson](examples/04-hat-devices/hat_devices.py) runs unchanged on both targets.
+
+![FOSSBot Classroom connected to a physical robot, with live proximity, floor IR, light and sound, switch and RGB LED views](docs/media/robot-hat-sensors.png) Hardware motion requires `robot.enable_motors()`. Waypoint navigation also requires Nav2 and localization running on the hardware ROS domain. For manual driving, Gazebo map saving and loading, and the Python API, see the [extension guide](student-vscode/README.md).
 
 ### Map and navigate with a physical robot
 
