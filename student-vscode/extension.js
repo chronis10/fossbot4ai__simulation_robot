@@ -240,13 +240,16 @@ function activate(context) {
                     validateInput: value => !/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,79}$/u.test(value) ? 'Enter a map name with letters, numbers, spaces, hyphens or underscores.' :
                         names.includes(value) ? 'A map with this name already exists.' : null,
                 }) : await vscode.window.showQuickPick(names, {
-                    title: 'Load a robot map', placeHolder: 'You’ll set the robot’s current pose in RViz.',
+                    title: 'Load a robot map', placeHolder: 'Classroom locates the robot from its LiDAR, or asks for 2D Pose Estimate in RViz.',
                 });
                 if (!name || target !== session) return;
-                session.mapStatus = action === 'save' ? 'Saving the robot map…' : 'When the map appears, use 2D Pose Estimate in RViz.';
+                session.mapStatus = action === 'save' ? 'Saving the robot map…' :
+                    'Locating the robot… If the map appears with the robot in the wrong place, use 2D Pose Estimate in RViz.';
                 refresh();
-                await mapTool(action, name, ...(action === 'load' ? ['--rviz-pose'] : []));
-                session.mapStatus = (action === 'save' ? 'Saved · ' : 'Loaded · ') + name;
+                const result = await mapTool(action, name, ...(action === 'load' ? ['--auto-pose', '--rviz-pose'] : []));
+                if (result) output.appendLine(result);
+                const located = action === 'load' && result.includes('Located the robot automatically');
+                session.mapStatus = (action === 'save' ? 'Saved · ' : 'Loaded · ') + name + (located ? ' · located automatically' : '');
             } catch (error) { session.mapStatus = error.message; throw error; }
             finally { mapBusy = false; refresh(); }
             return;

@@ -30,11 +30,21 @@ A local stage should contain a Gazebo Harmonic SDF world with ground and a clear
 When Classroom connects to a shared hardware bridge with SLAM Toolbox,
 open **Robot maps** in the sidebar. **Save current map** stores the occupancy
 grid and the SLAM data needed to resume mapping. **Load saved map** opens a
-map saved by this panel. Once the map appears in RViz, use **2D Pose Estimate**
-within 90 seconds to click the robot’s current location and drag in the
-direction it faces. Loading cancels the current goal and pauses navigation while
-it waits for the pose. If the time expires, load the map again and set the pose.
-Check the live scan against the walls before sending a goal. An occupancy grid exported on its
+map saved by this panel and first tries to locate the robot from its LiDAR.
+Keep the robot still and the area around it clear while it does. It accepts a
+pose only when at least 80% of the scan lies on the map's walls and no other
+place fits nearly as well. The status then reads **located automatically**.
+Otherwise, once the map appears in RViz, use **2D Pose Estimate** within
+90 seconds to click the robot’s current location and drag in the direction it
+faces. Use the green **2D Pose Estimate** arrow, not **Nav2 Goal**, and leave
+the Navigation 2 panel's **Startup** alone while the map loads. Loading cancels
+the current goal and pauses navigation while it waits for the pose. If the time
+expires, load the map again and set the pose. Check the live scan against the
+walls before sending a goal.
+
+A robot that is picked up and carried keeps its old position, because its
+wheels do not turn. Load the saved map again after you put it down. While you
+are building a new map, carrying the robot smears the map; drive it instead. An occupancy grid exported on its
 own does not contain the SLAM data needed to resume mapping.
 
 In physical RViz, **Waypoint / Nav Through Poses Mode** lets you add poses

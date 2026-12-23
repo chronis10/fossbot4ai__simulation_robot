@@ -14,7 +14,9 @@ from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
 from nav2_msgs.srv import ManageLifecycleNodes
 from nav_msgs.msg import OccupancyGrid
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from rclpy.time import Time
+from sensor_msgs.msg import LaserScan
 from slam_toolbox.srv import DeserializePoseGraph, SerializePoseGraph
 from std_srvs.srv import Trigger
 
@@ -93,10 +95,64 @@ def rviz_pose(node, poses):
     raise RuntimeError("No robot pose received. Reload the map and set position and heading with 2D Pose Estimate in RViz. Navigation is paused.")
 
 
-def load(node, root, name, pose, use_rviz_pose):
+def auto_pose(node, stem):
+    """Match the live LiDAR against the saved grid. Return (pose or None, reason)."""
+    import cv2
+    import yaml
+    from tf2_ros import Buffer, TransformException, TransformListener
+    import scan_locate
+
+    meta = yaml.safe_load(stem.with_suffix('.yaml').read_text())
+    image = cv2.imread(str(stem.with_suffix('.pgm')), cv2.IMREAD_GRAYSCALE)
+    if image is None:
+        return None, "The saved map has no occupancy image."
+    scans = []
+    subscription = node.create_subscription(LaserScan, '/scan', lambda msg: scans.append(msg),
+                                            qos_profile_sensor_data)
+    transforms = Buffer()
+    listener = TransformListener(transforms, node)
+    mount = None
+    deadline = time.monotonic() + 10
+    try:
+        while time.monotonic() < deadline and (len(scans) < 5 or mount is None):
+            rclpy.spin_once(node, timeout_sec=.1)
+            if scans and mount is None:
+                try:
+                    t = transforms.lookup_transform('base_footprint', scans[0].header.frame_id, Time())
+                except TransformException:
+                    continue
+                q = t.transform.rotation
+                mount = (t.transform.translation.x, t.transform.translation.y,
+                         math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
+    finally:
+        node.destroy_subscription(subscription)
+        getattr(listener, 'unregister', lambda: None)()
+    if len(scans) < 5 or mount is None:
+        return None, "No LiDAR scan received."
+    import numpy as np
+    points = np.concatenate([scan_locate.scan_points(s.ranges, s.angle_min, s.angle_increment,
+                                                     s.range_min, s.range_max, mount) for s in scans])
+    if len(points) < 50:
+        return None, "The LiDAR sees too few walls."
+    grid = scan_locate.Grid(image, meta['resolution'], meta['origin'])
+    return scan_locate.decide(scan_locate.locate(grid, points))
+
+
+def load(node, root, name, pose, use_rviz_pose, use_auto_pose=False):
     stem = root / name / 'map'
     if not (stem.with_suffix('.posegraph').is_file() and stem.with_suffix('.data').is_file()):
         raise RuntimeError("The saved map is missing its SLAM data")
+    if use_auto_pose:
+        pose, reason = auto_pose(node, stem)
+        if pose is not None:
+            print(f"Located the robot automatically at x={pose[0]:.2f} y={pose[1]:.2f} "
+                  f"yaw={pose[2]:.2f}. {reason}", flush=True)
+            use_rviz_pose = False
+        elif use_rviz_pose:
+            print(f"Could not locate the robot automatically. {reason} "
+                  "Set the pose with 2D Pose Estimate in RViz.", flush=True)
+        else:
+            raise RuntimeError(f"Could not locate the robot automatically. {reason}")
     commands = ManageLifecycleNodes.Request
     active = request(node, Trigger, '/lifecycle_manager_navigation/is_active', {}).success
     state = request(node, GetState, '/controller_server/get_state', {}).current_state.id
@@ -123,7 +179,11 @@ def main():
     pose_options = parser.add_mutually_exclusive_group()
     pose_options.add_argument('--pose', nargs=3, type=float, metavar=('X', 'Y', 'YAW'))
     pose_options.add_argument('--rviz-pose', action='store_true')
+    parser.add_argument('--auto-pose', action='store_true',
+                        help='match the live LiDAR to the map first; with --rviz-pose, fall back to RViz')
     args = parser.parse_args()
+    if args.auto_pose and args.pose:
+        parser.error('--auto-pose cannot be combined with --pose')
     args.root.mkdir(parents=True, exist_ok=True)
     if args.action == 'list':
         print(json.dumps(sorted(path.name for path in args.root.iterdir()
@@ -139,7 +199,7 @@ def main():
         if args.action == 'save':
             save(node, args.root, args.name)
         else:
-            load(node, args.root, args.name, args.pose, args.rviz_pose)
+            load(node, args.root, args.name, args.pose, args.rviz_pose, args.auto_pose)
     except (RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, str(error) + '\n')
     finally:

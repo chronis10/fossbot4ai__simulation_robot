@@ -27,6 +27,7 @@ FILES=(
   "nav2.yaml              student-vscode/sim/nav2.yaml"
   "navigate-physical.xml  student-vscode/sim/navigate.xml"
   "physical_maps.py       student-vscode/sdk/physical_maps.py"
+  "scan_locate.py         student-vscode/sdk/scan_locate.py"
   "rviz_lidar_overlay.py  student-vscode/sdk/rviz_lidar_overlay.py"
   "waypoint_preview.py    student-vscode/sdk/waypoint_preview.py"
   "bridge_node.py         ws/src/fossbot_bridge/fossbot_bridge/bridge_node.py"
