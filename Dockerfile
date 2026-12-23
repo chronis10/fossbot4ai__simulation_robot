@@ -5,6 +5,7 @@ SHELL ["/bin/bash", "-c"]
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-colcon-common-extensions \
       python3-rosdep \
+      ros-jazzy-tf2 \
       ros-jazzy-tf2-ros \
       ros-jazzy-tf-transformations \
       ros-jazzy-teleop-twist-keyboard \

@@ -14,6 +14,12 @@
     base_frame: "base_footprint"
     imu_frame: "base_link"
     publish_tf: true
+    # Verify the yaw direction and stationary gyro bias on each physical robot.
+    # A zero weight leaves yaw entirely on wheel encoders.
+    odom_gyro_weight: 0.0
+    odom_gyro_sign: 1.0
+    odom_gyro_bias: 0.0
+    odom_velocity_filter_s: 0.12
 
     # Raw MCP3008 counts below this read as "on the line".
     on_line_threshold: 200

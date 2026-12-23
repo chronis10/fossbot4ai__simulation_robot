@@ -108,6 +108,10 @@ class FossbotBridge(Node):
         self.declare_parameter("base_frame", "base_footprint")
         self.declare_parameter("imu_frame", "base_link")
         self.declare_parameter("publish_tf", True)
+        self.declare_parameter("odom_gyro_weight", 0.0)
+        self.declare_parameter("odom_gyro_sign", 1.0)
+        self.declare_parameter("odom_gyro_bias", 0.0)
+        self.declare_parameter("odom_velocity_filter_s", 0.12)
         self.declare_parameter("on_line_threshold", 200)
         self.declare_parameter("ir_range_min", 0.05)
         self.declare_parameter("ir_range_max", 0.40)
@@ -140,6 +144,14 @@ class FossbotBridge(Node):
         self.base_frame = p("base_frame").value
         self.imu_frame = p("imu_frame").value
         self.publish_tf = p("publish_tf").value
+        self.odom_gyro_weight = p("odom_gyro_weight").value
+        self.odom_gyro_sign = p("odom_gyro_sign").value
+        self.odom_gyro_bias = p("odom_gyro_bias").value
+        self.odom_velocity_filter_s = p("odom_velocity_filter_s").value
+        if not (0 <= self.odom_gyro_weight <= 1 and self.odom_gyro_sign in (-1, 1)
+                and math.isfinite(self.odom_gyro_bias)
+                and math.isfinite(self.odom_velocity_filter_s) and self.odom_velocity_filter_s >= 0):
+            raise ValueError("Invalid odometry gyro or velocity filter settings")
         self.on_line_threshold = p("on_line_threshold").value
         self.ir_min = p("ir_range_min").value
         self.ir_max = p("ir_range_max").value
@@ -183,6 +195,7 @@ class FossbotBridge(Node):
 
         # --- subscribers --------------------------------------------------
         self.create_subscription(Twist, "/cmd_vel", self.on_cmd_vel, 10)
+        self.create_subscription(Twist, "/fossbot/manual_cmd_vel", self.on_manual_cmd_vel, 10)
         self.create_subscription(MotorCommand, "/fossbot/motor_cmd",
                                  self.on_motor_cmd, 10)
 
@@ -196,7 +209,7 @@ class FossbotBridge(Node):
 
         # --- link state ---------------------------------------------------
         self.rx_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.rx_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # A second bridge must not receive this robot's telemetry or send it commands.
         self.rx_sock.bind(("0.0.0.0", TELEMETRY_PORT))
         self.rx_sock.settimeout(0.5)
         self.tx_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -205,6 +218,8 @@ class FossbotBridge(Node):
         self.command_timeout = self.declare_parameter("command_timeout_s", 0.0).value
         self.command_received = time.monotonic()
         self.pending_cmd = (CMD_STOP, 0.0, 0.0)
+        self.manual_cmd = self.pending_cmd
+        self.manual_until = 0.0
 
         self.frames = 0
         self.lost = 0
@@ -230,6 +245,8 @@ class FossbotBridge(Node):
         self.yaw = 0.0
         self.last_enc = None
         self.last_odom_t = 0.0
+        self.last_odom_seq = None
+        self.odom_linear = self.odom_angular = self.odom_still_s = 0.0
         self.wheel_pos_l = 0.0
         self.wheel_pos_r = 0.0
 
@@ -309,18 +326,35 @@ class FossbotBridge(Node):
 
     def publish_odometry(self, t, stamp):
         el, er = t["enc_left"], t["enc_right"]
-        if self.last_enc is None:
+        sequence = t["seq"]
+        when = t["t_robot"]
+        if self.last_enc is None or self.last_odom_seq is None:
             self.last_enc = (el, er)
-            self.last_odom_t = t["t_robot"]
+            self.last_odom_t = when
+            self.last_odom_seq = sequence
+            return
+        # Ignore reordered packets and rebase the encoders when the agent
+        # restarts. A reset of their cumulative counts is not wheel travel.
+        delta = (sequence - self.last_odom_seq) & 0xFFFFFFFF
+        if delta == 0:
+            return
+        if delta >= 0x80000000:
+            if when <= self.last_odom_t:
+                return
+            self.last_enc = (el, er)
+            self.last_odom_t = when
+            self.last_odom_seq = sequence
+            self.odom_linear = self.odom_angular = self.odom_still_s = 0.0
             return
         d_l_ticks = el - self.last_enc[0]
         d_r_ticks = er - self.last_enc[1]
         self.last_enc = (el, er)
+        self.last_odom_seq = sequence
 
         # Use the robot's own sample clock for dt: it is the only clock that saw
         # both encoder reads, and it is immune to jitter on the wifi link.
-        dt = t["t_robot"] - self.last_odom_t
-        self.last_odom_t = t["t_robot"]
+        dt = when - self.last_odom_t
+        self.last_odom_t = when
         if dt <= 0.0:
             return
 
@@ -330,14 +364,32 @@ class FossbotBridge(Node):
         d_center = (d_l + d_r) / 2.0
         d_yaw = (d_r - d_l) / self.wheel_track
 
+        if self.odom_gyro_weight and t["flags"] & FLAG_IMU_OK and dt <= 0.15:
+            gyro = t["imu"][5]
+            if math.isfinite(gyro):
+                residual = gyro - self.odom_gyro_bias
+                still = (not (d_l_ticks or d_r_ticks)
+                         and abs(t["duty_left"]) < .001 and abs(t["duty_right"]) < .001
+                         and abs(residual) < .035)
+                self.odom_still_s = self.odom_still_s + dt if still else 0.0
+                if self.odom_still_s >= .4:
+                    self.odom_gyro_bias += (1.0 - math.exp(-dt / 3.0)) * residual
+                    residual = 0.0
+                d_yaw = ((1.0 - self.odom_gyro_weight) * d_yaw
+                         + self.odom_gyro_weight * self.odom_gyro_sign * residual * dt)
+        heading = self.yaw + d_yaw / 2.0
         self.yaw = math.atan2(math.sin(self.yaw + d_yaw),
                               math.cos(self.yaw + d_yaw))
-        self.x += d_center * math.cos(self.yaw)
-        self.y += d_center * math.sin(self.yaw)
+        self.x += d_center * math.cos(heading)
+        self.y += d_center * math.sin(heading)
         self.wheel_pos_l += d_l / self.wheel_radius
         self.wheel_pos_r += d_r / self.wheel_radius
         self.wheel_vel_l = d_l / self.wheel_radius / dt
         self.wheel_vel_r = d_r / self.wheel_radius / dt
+        tau = self.odom_velocity_filter_s
+        alpha = 1.0 - math.exp(-dt / tau) if tau else 1.0
+        self.odom_linear += alpha * (d_center / dt - self.odom_linear)
+        self.odom_angular += alpha * (d_yaw / dt - self.odom_angular)
 
         odom = Odometry()
         odom.header.stamp = stamp
@@ -351,8 +403,8 @@ class FossbotBridge(Node):
         odom.pose.covariance[0] = 0.05
         odom.pose.covariance[7] = 0.05
         odom.pose.covariance[35] = 0.1
-        odom.twist.twist.linear.x = d_center / dt
-        odom.twist.twist.angular.z = d_yaw / dt
+        odom.twist.twist.linear.x = self.odom_linear
+        odom.twist.twist.angular.z = self.odom_angular
         odom.twist.covariance[0] = 0.05
         odom.twist.covariance[35] = 0.1
         self.pub_odom.publish(odom)
@@ -565,19 +617,33 @@ class FossbotBridge(Node):
     # --- commands -------------------------------------------------------
     def on_cmd_vel(self, msg):
         with self.cmd_lock:
+            if time.monotonic() < self.manual_until:
+                return
             self.command_received = time.monotonic()
             self.pending_cmd = (CMD_TWIST, msg.linear.x, msg.angular.z)
 
+    def on_manual_cmd_vel(self, msg):
+        with self.cmd_lock:
+            self.pending_cmd = (CMD_STOP, 0.0, 0.0)
+            self.manual_cmd = (CMD_TWIST, msg.linear.x, msg.angular.z)
+            self.manual_until = time.monotonic() + 0.35
+
     def on_motor_cmd(self, msg):
         with self.cmd_lock:
+            if time.monotonic() < self.manual_until:
+                return
             self.command_received = time.monotonic()
             self.pending_cmd = (CMD_DIRECT, msg.left, msg.right)
 
     def send_command(self):
         with self.cmd_lock:
-            cmd_type, a, b = self.pending_cmd
-            if self.command_timeout > 0 and time.monotonic() - self.command_received > self.command_timeout:
-                cmd_type, a, b = CMD_STOP, 0.0, 0.0
+            now = time.monotonic()
+            if now < self.manual_until:
+                cmd_type, a, b = self.manual_cmd
+            else:
+                cmd_type, a, b = self.pending_cmd
+                if self.command_timeout > 0 and now - self.command_received > self.command_timeout:
+                    cmd_type, a, b = CMD_STOP, 0.0, 0.0
         self.cmd_seq += 1
         frame = pack_command(self.cmd_seq, cmd_type, float(a), float(b))
         self.cmd_sent_at[self.cmd_seq] = time.monotonic()
@@ -622,6 +688,8 @@ class FossbotBridge(Node):
         r = self.svc.call({"op": "reset_odometry"})
         self.x = self.y = self.yaw = 0.0
         self.last_enc = None
+        self.last_odom_seq = None
+        self.odom_linear = self.odom_angular = self.odom_still_s = 0.0
         self.wheel_pos_l = self.wheel_pos_r = 0.0
         resp.success = bool(r.get("ok"))
         resp.message = r.get("error", "")

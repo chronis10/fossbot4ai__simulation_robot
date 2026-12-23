@@ -17,6 +17,7 @@ against the simulator works unchanged; turn it off with publish_raw:=false if
 nothing needs raw and you want the CPU back.
 """
 
+from collections import deque
 import math
 import os
 import socket
@@ -96,6 +97,10 @@ class CameraBridge(Node):
 
         self.frames = 0
         self.running = True
+        # Drain the TCP stream independently of JPEG decoding and ROS
+        # publishing. When those are busy, replace the pending frame.
+        self.pending_frames = deque(maxlen=1)
+        self.create_timer(0.005, self.publish_latest)
         threading.Thread(target=self.stream_loop, daemon=True).start()
         self.get_logger().info(f"camera bridge up, robot={self.robot_host}, "
                                f"publish_raw={self.publish_raw}")
@@ -152,12 +157,17 @@ class CameraBridge(Node):
             payload = self.recv_exact(sock, meta["jpeg_len"])
             if payload is None:
                 raise OSError("camera stream closed mid-frame")
-            self.publish(meta, payload)
+            self.pending_frames.append((meta, payload, self.get_clock().now().to_msg()))
 
     # --- publishing ------------------------------------------------------
-    def publish(self, meta, jpeg):
-        stamp = self.get_clock().now().to_msg()
+    def publish_latest(self):
+        try:
+            meta, jpeg, stamp = self.pending_frames.pop()
+        except IndexError:
+            return
+        self.publish(meta, jpeg, stamp)
 
+    def publish(self, meta, jpeg, stamp):
         msg = CompressedImage()
         msg.header.stamp = stamp
         msg.header.frame_id = self.frame_id
@@ -168,7 +178,7 @@ class CameraBridge(Node):
         self.pub_info.publish(
             self.make_camera_info(meta["width"], meta["height"], stamp))
 
-        if self.pub_raw is not None:
+        if self.pub_raw is not None and self.pub_raw.get_subscription_count():
             arr = np.frombuffer(jpeg, dtype=np.uint8)
             img = self.cv2.imdecode(arr, self.cv2.IMREAD_COLOR)
             if img is None:
