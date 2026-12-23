@@ -51,7 +51,7 @@ from pinmap import (
     MOTOR_STBY, MOTOR_A_PWM, MOTOR_A_IN1, MOTOR_A_IN2,
     MOTOR_B_PWM, MOTOR_B_IN1, MOTOR_B_IN2,
     ENC_LEFT, ENC_RIGHT, LED_R, LED_G, LED_B, BUZZER, BUTTONS,
-    ULTRA_A, ULTRA_B,
+    ULTRA_TRIG, ULTRA_ECHO,
 )
 
 # GPIO numbering differs across SBCs; GPIO_CHIP is selected per robot.
@@ -213,10 +213,11 @@ class Hardware:
             try:
                 for pin in (MOTOR_STBY, MOTOR_A_PWM, MOTOR_A_IN1, MOTOR_A_IN2,
                             MOTOR_B_PWM, MOTOR_B_IN1, MOTOR_B_IN2,
-                            LED_R, LED_G, LED_B, BUZZER):
+                            LED_R, LED_G, LED_B, BUZZER, ULTRA_TRIG):
                     lgpio.gpio_claim_output(self.h, pin, 0)
                 for name, pin in BUTTONS.items():
                     lgpio.gpio_claim_input(self.h, pin, lgpio.SET_PULL_UP)
+                lgpio.gpio_claim_input(self.h, ULTRA_ECHO, lgpio.SET_PULL_DOWN)
                 break
             except lgpio.error as exc:
                 if "busy" not in str(exc).lower() or time.monotonic() > deadline:
@@ -357,23 +358,29 @@ class Hardware:
         self.enc_right += dr * self.dir_right
         return self.enc_left, self.enc_right
 
-    def read_ultrasonic(self, timeout=0.02):
-        """HC-SR04 on ULTRA_A=trig, ULTRA_B=echo. NaN when no echo."""
-        try:
-            lgpio.gpio_claim_output(self.h, ULTRA_A, 0)
-            lgpio.gpio_claim_input(self.h, ULTRA_B)
-            lgpio.gpio_write(self.h, ULTRA_A, 1)
-            time.sleep(1e-5)
-            lgpio.gpio_write(self.h, ULTRA_A, 0)
+    def read_ultrasonic(self, start_timeout=0.01, max_range=4.0):
+        """HC-SR04 range in metres.
 
-            deadline = time.monotonic() + timeout
-            while lgpio.gpio_read(self.h, ULTRA_B) == 0:
+        inf when nothing echoes within max_range, NaN when the sensor does not
+        answer at all (echo never starts, or is already high before the ping).
+        """
+        try:
+            if lgpio.gpio_read(self.h, ULTRA_ECHO):
+                return float("nan")          # still busy or stuck high
+            lgpio.gpio_write(self.h, ULTRA_TRIG, 1)
+            time.sleep(1e-5)
+            lgpio.gpio_write(self.h, ULTRA_TRIG, 0)
+
+            deadline = time.monotonic() + start_timeout
+            while lgpio.gpio_read(self.h, ULTRA_ECHO) == 0:
                 if time.monotonic() > deadline:
                     return float("nan")
             t0 = time.monotonic()
-            while lgpio.gpio_read(self.h, ULTRA_B) == 1:
-                if time.monotonic() > deadline:
-                    return float("nan")
+            # The pulse lasts the round trip; past max_range it counts as no target.
+            limit = t0 + 2.0 * max_range / 343.0
+            while lgpio.gpio_read(self.h, ULTRA_ECHO) == 1:
+                if time.monotonic() > limit:
+                    return float("inf")
             return (time.monotonic() - t0) * 343.0 / 2.0
         except Exception:
             return float("nan")

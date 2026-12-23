@@ -61,7 +61,7 @@ N_ADC = 16
 #   16H adc           raw MCP3008 counts, 0..1023, U8 ch0-7 then U7 ch0-7
 #   6f imu            ax ay az (m/s^2), gx gy gz (rad/s)
 #   f  imu_temp       degC
-#   f  ultrasonic     metres, NaN when no echo
+#   f  ultrasonic     metres, inf when nothing in range, NaN when the sensor does not answer
 #   f  duty_left      applied duty, -1..1
 #   f  duty_right
 #   f  supply_v       5V input rail at the Pi, from the PMIC. NaN if unknown.

@@ -62,9 +62,11 @@ BUTTONS = {
     "SW4": 14,
 }
 
-# --- Ultrasonic HC-SR04 (J26) : GPIO23 = trigger, GPIO24 = echo ---
-ULTRA_A = 23
-ULTRA_B = 24
+# --- Ultrasonic HC-SR04 (J26) ---
+# Measured on the reference robot: GPIO24 drives the trigger and GPIO23 reads the
+# echo. With the opposite assignment the echo input sits high and never times out.
+ULTRA_TRIG = 24
+ULTRA_ECHO = 23
 
 # --- 3-pin expansion "D5" headers (servo/PWM/LED) ---
 EXP_J24 = 18    # signal on GPIO18
