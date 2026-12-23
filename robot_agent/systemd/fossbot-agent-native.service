@@ -1,0 +1,16 @@
+[Unit]
+# Native agent for Raspberry Pi OS. scripts/setup_robot_native.sh --install
+# fills in @USER@, @DIR@ and @PC_HOST@ and installs this unit.
+Description=FOSSBot hardware agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/venv/bin/python -u @DIR@/fossbot_agent.py --pc-host @PC_HOST@
+KillSignal=SIGINT
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
