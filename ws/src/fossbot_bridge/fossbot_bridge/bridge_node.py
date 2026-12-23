@@ -458,8 +458,9 @@ class FossbotBridge(Node):
         light = Illuminance()
         light.header.stamp = stamp
         # The LDR divider is not photometrically calibrated; this is a relative
-        # brightness figure, not real lux.
-        light.illuminance = float(adc[ADC_LDR]) / 1023.0 * 100.0
+        # brightness figure, not real lux. Covering the LDR raises its counts,
+        # so brightness runs the other way.
+        light.illuminance = float(1023 - adc[ADC_LDR]) / 1023.0 * 100.0
         light.variance = 0.0
         self.pub_light.publish(light)
 
@@ -483,10 +484,11 @@ class FossbotBridge(Node):
         self.pub_line.publish(msg)
 
     def publish_ranges(self, adc, t, stamp):
-        # The Sharp-style IR sensors are not linear in distance and were never
+        # The reflective IR sensors are not linear in distance and were never
         # characterised for this board, so the reported range is a monotonic
         # approximation only. Treat crossing a threshold as meaningful, not the
-        # absolute number.
+        # absolute number. Measured on the reference robot: more reflected light
+        # pulls the output down, so a hand close to a sensor reads near zero.
         for name, idx in (("front_left", ADC_DIST_FL),
                           ("front_right", ADC_DIST_FR),
                           ("back_left", ADC_DIST_BL),
@@ -499,7 +501,7 @@ class FossbotBridge(Node):
             r.min_range = self.ir_min
             r.max_range = self.ir_max
             counts = adc[idx]
-            frac = 1.0 - (counts / 1023.0)
+            frac = counts / 1023.0
             r.range = float(self.ir_min + frac * (self.ir_max - self.ir_min))
             self.pub_ir[name].publish(r)
 

@@ -99,7 +99,7 @@ def check_hardware_bridge():
             telemetry.join()
         if pose.x != 0 or pose.y != 0 or not math.isclose(distance, 1.25, abs_tol=0.001):
             raise RuntimeError(f"Unexpected bridge data from loopback fixture: {pose}, {distance} m")
-        expected = (0.05 + (1 - 512 / 1023) * 0.35, 700, 0, 100, True, False, False, True)
+        expected = (0.05 + 512 / 1023 * 0.35, 1023 - 700, 0, 100, True, False, False, True)
         if not math.isclose(hat[0], expected[0], abs_tol=0.002) or hat[1:] != expected[1:]:
             raise RuntimeError(f"Unexpected HAT readings {hat}, expected {expected}")
         print(f"PASS hardware bridge odometry, ultrasonic ({distance:.2f} m) and HAT sensors", flush=True)

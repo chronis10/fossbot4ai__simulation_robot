@@ -41,14 +41,14 @@ docker compose build
 
 The image includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. VS Code runs on the PC. Gazebo and RViz can display their own windows on the PC through X11 or XWayland.
 
-Install **FOSSBot Classroom 0.12.1** using one of these methods.
+Install **FOSSBot Classroom 0.12.2** using one of these methods.
 
-- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.12.1.vsix`.
+- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.12.2.vsix`.
 - **Build the installer from this checkout.** With Node.js 22 and npm available, run the following from the repository root.
 
 ```bash
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.2.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.2.vsix
 ```
 
 If VS Code is already open after an upgrade, run **Developer: Reload Window** from the Command Palette. To check the Docker setup before class, run the [automated smoke test](#test-both-classroom-modes).
@@ -163,8 +163,8 @@ After pulling a new version of this repository, update each part in this order.
    until the window reloads.
 
    ```bash
-   (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
-   code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
+   (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.2.vsix)
+   code --install-extension student-vscode/fossbot-classroom-0.12.2.vsix
    ```
 
 3. If you run the shared physical stack, copy its settings and recreate the

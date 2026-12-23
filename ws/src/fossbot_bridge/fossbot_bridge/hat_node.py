@@ -64,7 +64,8 @@ class HardwareHat(Node):
     def on_analog(self, msg):
         if len(msg.counts) <= max(ADC_LDR, ADC_MIC):
             return
-        self.state["light"] = int(msg.counts[ADC_LDR])
+        # Higher LDR counts mean darker on the v2 board; lessons expect 1023 = bright.
+        self.state["light"] = 1023 - int(msg.counts[ADC_LDR])
         now = time.monotonic()
         self.mic.append((now, int(msg.counts[ADC_MIC])))
         while self.mic and now - self.mic[0][0] > NOISE_WINDOW_S:

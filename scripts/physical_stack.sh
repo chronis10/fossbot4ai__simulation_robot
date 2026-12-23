@@ -4,7 +4,7 @@
 #
 #   scripts/physical_stack.sh check            show files that differ from the repository
 #   scripts/physical_stack.sh deploy           copy the repository files into the runtime folder
-#   scripts/physical_stack.sh start ROBOT_IP   create the four containers (they must not exist yet)
+#   scripts/physical_stack.sh start ROBOT_IP   create whichever of the four containers are missing
 #
 # Environment: FOSSBOT_RUNTIME (default ~/.local/share/fossbot-nav2),
 # FOSSBOT_IMAGE (default fossbot_bridge:jazzy, built by docker compose build),
@@ -57,6 +57,14 @@ deploy() {
   echo "Copied ${#FILES[@]} files to $RUNTIME. Restart the containers to load them."
 }
 
+exists() {
+  if docker container inspect "$1" >/dev/null 2>&1; then
+    echo "$1 already exists, keeping it"
+    return 0
+  fi
+  return 1
+}
+
 start() {
   local host="${1:?Give the robot IP address, for example: start fossbot.local}"
   local address
@@ -66,17 +74,17 @@ start() {
                 --user "$(id -u):$(id -g)" -e HOME=/tmp -e "ROS_DOMAIN_ID=$DOMAIN"
                 -e RMW_IMPLEMENTATION=rmw_cyclonedds_cpp -v "$RUNTIME:/config")
   # Classroom finds the shared bridge and the SLAM/Nav2 container by these labels.
-  docker run "${common[@]}" --name fossbot-physical-bridge \
+  exists fossbot-physical-bridge || docker run "${common[@]}" --name fossbot-physical-bridge \
     --label "org.fossbot.robot-host=$address" --label "org.fossbot.robot-domain=$DOMAIN" \
     --label org.fossbot.ros-rmw=rmw_cyclonedds_cpp \
     -v "$RUNTIME/bridge_node.py:/ws/src/fossbot_bridge/fossbot_bridge/bridge_node.py" \
     "$IMAGE" ros2 launch fossbot_bridge bringup.launch.py "robot_host:=$address" \
     params_file:=/config/bridge-physical.yaml use_dashboard:=false command_timeout_s:=0.5
-  docker run "${common[@]}" --name fossbot-nav2 -v "$RUNTIME/maps:/maps" \
+  exists fossbot-nav2 || docker run "${common[@]}" --name fossbot-nav2 -v "$RUNTIME/maps:/maps" \
     --label "org.fossbot.slam-domain=$DOMAIN" \
     -e "FOSSBOT_ROBOT_HOST=$address" "$IMAGE" ros2 launch /config/physical_nav.launch.py
-  docker run "${common[@]}" --name fossbot-rviz-lidar "$IMAGE" python3 -u /config/rviz_lidar_overlay.py
-  docker run "${common[@]}" --name fossbot-route-preview "$IMAGE" python3 -u /config/waypoint_preview.py
+  exists fossbot-rviz-lidar || docker run "${common[@]}" --name fossbot-rviz-lidar "$IMAGE" python3 -u /config/rviz_lidar_overlay.py
+  exists fossbot-route-preview || docker run "${common[@]}" --name fossbot-route-preview "$IMAGE" python3 -u /config/waypoint_preview.py
 }
 
 case "${1:-}" in

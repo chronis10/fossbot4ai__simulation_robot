@@ -129,7 +129,7 @@ The same calls and views work on the robot. The physical bridge's `fossbot_hat` 
 | `get_distance("ultrasonic")` | HC-SR04 range, up to 4 m, or `math.inf` with nothing in range. Raises an error if the sensor does not answer. |
 | `get_ir_distance(position)` | An approximate range from the analog IR reading, not calibrated for distance. Compare it with a threshold you measure in your room. `side_left` and `side_right` are the probes the PCB labels back-left and back-right. |
 | `get_floor_sensor(position)`, `check_on_line()` | Raw line-sensor counts, 0–1023, lower is darker. Measure your floor and tape to pick a threshold. `get_floor_distance()` raises an error: the line sensors measure brightness only. |
-| `get_light_sensor()` | Raw LDR counts, 0–1023. There is no light slider. |
+| `get_light_sensor()` | Relative brightness, 0–1023, higher is brighter, from the LDR. There is no light slider. |
 | `get_noise_detection()` | Microphone loudness, 0–100 percent, from the spread of recent samples. A quiet room reads a few percent. |
 | `is_button_pressed(n)` | The real SW1–SW4. The sidebar shows them but cannot press them. |
 | `set_rgb(r, g, b)` | Each channel is on or off: 128 and above turns it on. |
@@ -141,8 +141,8 @@ Build the image and package the extension from the repository root. Packaging us
 
 ```sh
 docker compose build
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.2.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.2.vsix
 ```
 
 To test directly from a checkout, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` after building the image.
