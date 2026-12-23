@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Jazzy's Cyclone DDS layer gives each ROS process a participant index and stops at 32
+  per domain on one host. A physical session runs the bridge, SLAM/Nav2, RViz, its
+  helpers and seven sensor previews, so new nodes would fail to start. Each index uses
+  two UDP ports from the domain's block of 250, so 100 stays well inside it.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain>
+    <Discovery>
+      <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

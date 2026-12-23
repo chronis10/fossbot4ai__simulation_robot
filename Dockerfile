@@ -33,6 +33,8 @@ RUN echo "source /opt/ros/jazzy/setup.bash" >> /root/.bashrc \
     && echo "source /ws/install/setup.bash" >> /root/.bashrc \
     && echo "export ROS_DOMAIN_ID=\${ROS_DOMAIN_ID:-0}" >> /root/.bashrc
 
+COPY docker/cyclonedds.xml /etc/fossbot/cyclonedds.xml
+ENV CYCLONEDDS_URI=file:///etc/fossbot/cyclonedds.xml
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 LABEL org.fossbot.classroom="jazzy-harmonic"

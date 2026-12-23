@@ -132,6 +132,12 @@ docker restart fossbot-physical-bridge fossbot-nav2 fossbot-rviz-lidar fossbot-r
 To use a different robot address, remove the four containers with `docker rm -f`
 and run `start` again.
 
+The image raises Cyclone DDS's limit of 32 ROS processes per domain on one PC to
+100 ([docker/cyclonedds.xml](docker/cyclonedds.xml)). A physical session with its
+sensor previews and RViz needs about 30, so map tools and new nodes would
+otherwise fail with `Failed to find a free participant index`. Rebuild the image
+and reconnect Classroom after updating.
+
 ## Requirements
 
 **Robot**
