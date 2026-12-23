@@ -41,14 +41,14 @@ docker compose build
 
 The image includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. VS Code runs on the PC. Gazebo and RViz can display their own windows on the PC through X11 or XWayland.
 
-Install **FOSSBot Classroom 0.11.1** using one of these methods.
+Install **FOSSBot Classroom 0.12.0** using one of these methods.
 
-- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.11.1.vsix`.
+- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.12.0.vsix`.
 - **Build the installer from this checkout.** With Node.js 22 and npm available, run the following from the repository root.
 
 ```bash
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.1.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.11.1.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
 ```
 
 If VS Code is already open after an upgrade, run **Developer: Reload Window** from the Command Palette. To check the Docker setup before class, run the [automated smoke test](#test-both-classroom-modes).
@@ -72,7 +72,11 @@ With a simulation connected, expand **Desktop windows** in the left sidebar and 
 | Follow the planned route in RViz | Inspect the waypoint world in Gazebo Harmonic |
 | --- | --- |
 | ![RViz with the robot, green planned path, red lidar returns and onboard camera inset](docs/media/rviz-navigation.png) | ![Gazebo Harmonic showing the FOSSBot v2 chassis beside the orange-striped barrier in the waypoint world](docs/media/gazebo-waypoints.png) |
-| The green line is the Nav2 plan, red dots mark lidar returns, and the robot’s camera appears in the upper-right corner. | The 3D scene shows the simulated FOSSBot and the same barrier it sees through its camera. |
+| The green line is the Nav2 plan, red dots mark lidar returns, and the robot’s camera appears in the upper-right corner. | The 3D scene shows the simulated FOSSBot beside the barrier it drives around. |
+
+![Close-up of the simulated FOSSBot v2 with the replacement top cover, the raised LiDAR deck, the yellow LDR and black microphone in the front-right window, red perimeter IR and the two ultrasonic openings](docs/media/robot-model.png)
+
+The simulated robot uses the same parts as the real one: the v2 top cover and the raised LiDAR deck, with the scan plane 145 mm above the floor. The yellow LDR and the black microphone sit behind the front-right oval window, red blocks mark the perimeter IR sensors, and the two round openings hold the ultrasonic sensor.
 
 ### Run a lesson as a Jupyter notebook
 
@@ -118,6 +122,12 @@ committed. Nav2 uses the same parameters as the simulator,
 [student-vscode/sim/nav2.yaml](student-vscode/sim/nav2.yaml), so a route tuned
 in one behaves the same in the other.
 
+In Classroom, **Robot maps → Load saved map** first locates the robot from its
+LiDAR and falls back to **2D Pose Estimate** in RViz when the match is not
+clear. Keep the robot still with walls in view while it loads, and load the map
+again after carrying the robot somewhere else. See the
+[extension guide](student-vscode/README.md#physical-robot-maps).
+
 Before you drive a new robot, review [physical/bridge-physical.yaml](physical/bridge-physical.yaml).
 Its gyro odometry values come from the reference robot. Set `odom_gyro_weight`
 to `0.0` until you have measured your robot's gyro sign and bias.
@@ -138,15 +148,56 @@ sensor previews and RViz needs about 30, so map tools and new nodes would
 otherwise fail with `Failed to find a free participant index`. Rebuild the image
 and reconnect Classroom after updating.
 
+### Update an existing classroom
+
+After pulling a new version of this repository, update each part in this order.
+
+1. Rebuild the shared image:
+
+   ```bash
+   docker compose build
+   ```
+
+2. Install the new Classroom extension, then run **Developer: Reload Window**
+   from the Command Palette. VS Code keeps running the old extension code
+   until the window reloads.
+
+   ```bash
+   (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
+   code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+   ```
+
+3. If you run the shared physical stack, copy its settings and recreate the
+   containers on the new image. SLAM starts with an empty map, so load your
+   saved map afterwards.
+
+   ```bash
+   scripts/physical_stack.sh deploy
+   docker rm -f fossbot-physical-bridge fossbot-nav2 fossbot-rviz-lidar fossbot-route-preview
+   scripts/physical_stack.sh start <robot-ip>
+   ```
+
+4. Update the agent on each robot, as described in [Robot setup](#robot-setup-once-per-robot):
+
+   ```bash
+   scripts/setup_robot_native.sh fossbot@<robot>
+   ```
+
+5. Reconnect Classroom so its sensor previews and RViz use the new image.
+
 ## Requirements
 
 **Robot**
 
 - Reference platform: FOSSBot v2 PCB (TB6612, 2× MCP3008, MPU-6050/6500)
-  and a Raspberry Pi running Ubuntu 24.04 (arm64)
-- Docker, with the robot's login user in the `docker` group
-- SPI and I2C enabled (`dtparam=spi=on` and `dtparam=i2c_arm=on` in
-  `/boot/firmware/config.txt`)
+  on a Raspberry Pi 5
+- Raspberry Pi OS (Debian 13 "trixie", 64-bit) with the native agent, the
+  recommended setup. Ubuntu 24.04 (arm64) with the Docker agent also works.
+- SPI and I2C enabled. The native setup script does this for you.
+- The v2 top cover and the raised LiDAR deck. The simulator, RViz and the
+  robot's TF use these parts, see
+  [ws/src/fossbot_description/meshes](ws/src/fossbot_description/meshes)
+  (`top_mount_v2.stl`, `lidar_deck_raised_10mm.stl`, in millimetres).
 - Optional: RPLIDAR A1 on USB, Raspberry Pi Camera Module 3 (IMX708)
 
 **PC**
@@ -166,6 +217,56 @@ need a matching pin map and per-robot config; host selection and PC-side ROS
 parameters are configurable for each robot.
 
 ## Robot setup (once per robot)
+
+### Raspberry Pi OS (recommended)
+
+1. Flash Raspberry Pi OS Lite (64-bit) with Raspberry Pi Imager. Set the
+   hostname, a user such as `fossbot`, SSH and Wi-Fi in the Imager settings.
+2. Install your SSH key on the robot:
+
+   ```bash
+   ssh-copy-id fossbot@<robot>
+   ```
+
+3. Install the agent, giving the address of the classroom PC that will run
+   the bridge:
+
+   ```bash
+   scripts/setup_robot_native.sh fossbot@<robot> --install --pc-host <pc-ip> --pc-host-only
+   ```
+
+   This installs the apt packages (GPIO, SPI, OLED, `rpicam-apps-core`,
+   NetworkManager), enables SPI and I2C, creates a Python venv with the RPLIDAR
+   driver in `~/fossbot`, installs the Wi-Fi polkit rule and a
+   `fossbot-agent` systemd unit that starts the agent at boot.
+   `--pc-host-only` makes the agent ignore every other PC. Add
+   `--config robot.json` or `--invert both` as for the Docker setup below.
+   Then reboot the robot so the SPI and I2C changes and group membership apply:
+
+   ```bash
+   ssh fossbot@<robot> sudo reboot
+   ```
+
+4. Check the motor direction and calibrate — see
+   [Per-robot setup](#per-robot-setup).
+
+To update the agent later, run the same script without `--install`. It saves
+the robot's current agent files in a `backup-<date>` folder, uploads the new
+ones, keeps `agent_config.json`, restarts the service and waits until the agent
+reports ready:
+
+```bash
+scripts/setup_robot_native.sh fossbot@<robot>
+```
+
+If the agent lives in another folder, set `FOSSBOT_DIR`, for example
+`FOSSBOT_DIR=fossbot-sensors`.
+
+### Ubuntu 24.04 with Docker
+
+This setup needs Docker on the robot, with its login user in the `docker`
+group, and SPI and I2C enabled (`dtparam=spi=on` and `dtparam=i2c_arm=on` in
+`/boot/firmware/config.txt`).
 
 1. Install your SSH key on the robot:
 

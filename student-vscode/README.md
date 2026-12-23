@@ -126,8 +126,8 @@ Build the image and package the extension from the repository root. Packaging us
 
 ```sh
 docker compose build
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.11.1.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.11.1.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
 ```
 
 To test directly from a checkout, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` after building the image.

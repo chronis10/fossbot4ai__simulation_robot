@@ -25,7 +25,14 @@ Run the build from the repository root, next to `docker-compose.yml`. The image 
 
 ## 3. Install the Classroom extension from VS Code
 
-The **FOSSBot Classroom** extension is planned for the Visual Studio Marketplace. Once the project team shares the official listing, open **Extensions** in VS Code, find the listing, and click **Install**. If the listing is not available yet, you can build the Docker image now; the VS Code steps below require the extension.
+The **FOSSBot Classroom** extension is planned for the Visual Studio Marketplace. Until the project team shares the official listing, build and install it from the clone. This needs Node.js 22 with npm:
+
+```bash
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+```
+
+If VS Code was open, run **Developer: Reload Window** from the Command Palette.
 
 In VS Code, use **File → Open Folder…** and select the cloned repository. Open **FOSSBot Classroom** using the robot icon in the Activity Bar.
 
@@ -38,10 +45,22 @@ In VS Code, use **File → Open Folder…** and select the cloned repository. Op
 
 ## 5. Connect a physical robot (optional)
 
-1. On a FOSSBot v2 with a Raspberry Pi 5 running 64-bit Ubuntu 24.04, follow [Robot setup](README.md#robot-setup-once-per-robot) to install the Python agent. Keep the PC and Pi on the same local network and check that the agent is running. Stop any other hardware bridge running on the PC.
+1. On a FOSSBot v2 with a Raspberry Pi 5, flash Raspberry Pi OS Lite (64-bit) and install the agent from the PC, giving the PC's own address:
+
+   ```bash
+   ssh-copy-id fossbot@<robot>
+   scripts/setup_robot_native.sh fossbot@<robot> --install --pc-host <pc-ip> --pc-host-only
+   ssh fossbot@<robot> sudo reboot
+   ```
+
+   The robot model in the simulator and RViz assumes the v2 top cover and the raised LiDAR deck. See [Robot setup](README.md#robot-setup-once-per-robot) for details, the Ubuntu with Docker alternative and motor calibration. Keep the PC and Pi on the same local network. Stop any other hardware bridge running on the PC.
 2. In Classroom choose **Physical robot → Connect** and enter the Pi's local IP address. If simulation is running, use **Change target…** first. Classroom starts the ROS 2 bridge on the PC.
 3. For a first check without motion, use [`observe.py`](student-vscode/examples/observe.py) on a robot with a working lidar and camera. For further hardware exercises, see the [Classroom guide](student-vscode/README.md).
-4. For mapping, saved maps and Nav2 navigation on the robot, start the [shared physical stack](README.md#map-and-navigate-with-a-physical-robot) before you connect.
+4. For mapping, saved maps and Nav2 navigation on the robot, start the [shared physical stack](README.md#map-and-navigate-with-a-physical-robot) before you connect. Drive the robot slowly to build a map and save it with **Robot maps → Save current map**. When you load it later, Classroom locates the robot from its LiDAR, or asks you to set **2D Pose Estimate** in RViz.
+
+## Update an existing installation
+
+Pull the new version, then follow [Update an existing classroom](README.md#update-an-existing-classroom): rebuild the image, reinstall the extension and reload the window, recreate the physical stack and update the agent on each robot.
 
 ## Optional: use Jupyter notebooks
 
