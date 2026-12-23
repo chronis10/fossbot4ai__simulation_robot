@@ -43,7 +43,7 @@ require_key_login() {
 upload_agent() {
   local agent="$REPO_ROOT/robot_agent"
   tar -cf - \
-      -C "$agent" fossbot_agent.py agent_config.py pinmap.py config.example.json \
+      -C "$agent" fossbot_agent.py agent_config.py pinmap.py front_panel.py config.example.json \
                   Dockerfile build_camera_stack.sh http-time-sync.sh systemd \
       -C "$REPO_ROOT/ws/src/fossbot_bridge/fossbot_bridge" protocol.py \
     | rsh "mkdir -p '$FOSSBOT_DIR' && tar -C '$FOSSBOT_DIR' -xf -"

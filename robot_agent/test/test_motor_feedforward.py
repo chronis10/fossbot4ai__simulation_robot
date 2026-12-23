@@ -69,5 +69,48 @@ class FeedforwardTests(unittest.TestCase):
         self.assertAlmostEqual(hw.meas_l, hw.meas_r)
 
 
+class AutoEnableTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load_agent()
+        self.agent = self.module.Agent.__new__(self.module.Agent)
+        self.agent.auto_enable_host = "192.0.2.10"
+        self.agent.auto_enable_inhibited = False
+        self.agent.neutral_since = None
+        self.agent.drive_lock = threading.Lock()
+        self.agent.network_change = threading.Lock()
+        self.agent.stop_drive = Mock()
+        self.agent.hw = Mock(motors_enabled=False, estop=False,
+                             last_command_t=0.0, supply_v=5.1)
+
+    def send(self, time, speed=0.0):
+        self.agent.handle_drive_command(
+            {"type": protocol.CMD_TWIST, "a": speed, "b": 0.0}, time)
+
+    def test_requires_neutral_link_after_boot_and_after_timeout(self):
+        self.send(10.0, .1)
+        self.send(10.2, .1)
+        self.assertFalse(self.agent.hw.motors_enabled)
+        self.agent.hw.set_twist.assert_not_called()
+        self.send(10.3)
+        self.send(10.6)
+        self.assertTrue(self.agent.hw.motors_enabled)
+        self.send(10.7, .1)
+        self.agent.hw.set_twist.assert_called_once_with(.1, 0.0)
+        self.send(11.5, .1)
+        self.assertFalse(self.agent.hw.motors_enabled)
+        self.agent.hw.set_twist.assert_called_once()
+
+    def test_manual_disable_and_estop_prevent_auto_enable(self):
+        self.send(10.0)
+        self.send(10.3)
+        self.assertTrue(self.agent.hw.motors_enabled)
+        self.agent.handle_service({"op": "enable_motors", "enable": False})
+        self.send(10.4)
+        self.send(10.8)
+        self.assertFalse(self.agent.hw.motors_enabled)
+        self.agent.handle_service({"op": "estop", "engage": True})
+        self.assertFalse(self.agent.handle_service({"op": "enable_motors", "enable": True})["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

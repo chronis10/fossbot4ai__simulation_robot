@@ -1,5 +1,8 @@
 {
   "gpio_chip": 4,
+  "oled_controller": "sh1106",
+  "auto_enable_motors": false,
+  "battery_adc_volts_per_count": 0.014545454545454545,
   "wheel_radius": 0.03524,
   "wheel_track": 0.1866,
   "encoder_ticks_per_rev": 20,

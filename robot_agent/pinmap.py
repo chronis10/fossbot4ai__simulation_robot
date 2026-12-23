@@ -4,12 +4,14 @@
 # --- I2C (bus 1, GPIO2=SDA / GPIO3=SCL) ---
 I2C_BUS      = 1
 MPU6050_ADDR = 0x68     # J22. Some boards carry an MPU-6500 here (WHO_AM_I 0x70).
-SSD1306_ADDR = 0x3C     # SCR1 OLED
+SSD1306_ADDR = 0x3C     # SCR1 OLED, also used by the SH1106 module
 
 # --- SPI (bus 0): two MCP3008 ADCs ---
 # CLK=GPIO11, MOSI(Din)=GPIO10, MISO(Dout)=GPIO9
 ADC_U8_CE = 0   # spidev0.0  (CE0/GPIO8)
 ADC_U7_CE = 1   # spidev0.1  (CE1/GPIO7)
+
+BATTERY_ADC_INDEX = 8 * ADC_U7_CE + 4  # Platform battery divider on CE1 channel 4.
 
 # MCP3008 channel -> sensor
 ADC_CHANNELS = {

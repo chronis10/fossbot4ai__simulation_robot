@@ -162,6 +162,37 @@ The scripts also read `FOSSBOT_HOST` (robot hostname or IP), `FOSSBOT_USER`
 on the robot, default `~/fossbot`), so `scripts/restart_agent.sh` works without
 arguments once those are set.
 
+### Onboard screen and Wi-Fi
+
+The FOSSBot v2 OLED shows the Pi's IPv4 address, drive or e-stop status, and
+estimated charge for the standard 3S battery. The battery gauge uses the FOSSBot
+platform's voltage-divider calibration on CE1 channel 4. If that input has no
+usable reading, the screen shows the Pi supply voltage and marks the battery
+unavailable. The default OLED controller is `sh1106`. Set `oled_controller`
+to `ssd1306` for that display or `off` to skip OLED initialization.
+To calibrate an individual board, set `battery_adc_volts_per_count` to the
+voltage measured at the board's battery input divided by the average ADC count.
+
+With the drive disabled, press **SW3** on the home screen to open Wi-Fi.
+Use **SW1** and **SW2** to scroll, **SW3** to select, and **SW4** to go back.
+For a protected new network, use **SW1** and **SW2** to choose a character,
+tap **SW3** to add it, and hold **SW3** to delete the last character.
+Press **SW4** after entering at least eight characters, then **SW3** to confirm.
+Only the pending character and password length appear on the screen.
+
+Wi-Fi setup runs on the Raspberry Pi OS host with NetworkManager. For a native
+agent using the `fossbot` service account, install `python3-luma.oled` and copy
+`robot_agent/polkit/49-fossbot-network.rules` to `/etc/polkit-1/rules.d/`.
+Docker deployments can display status. The Wi-Fi menu needs host NetworkManager
+access. After changing networks, reconnect the desktop bridge using the IP on
+the screen.
+
+Set `"auto_enable_motors": true` in the robot's agent config and start the agent
+with `--pc-host` set to the bridge PC's address to enable driving automatically.
+The agent waits for neutral commands from that PC and disables the drive if the
+command link drops. A manual disable or e-stop requires an explicit motor
+enable to resume. Leave auto-enable off during standalone floor calibration.
+
 ## Quick start
 
 ```bash

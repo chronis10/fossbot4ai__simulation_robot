@@ -24,6 +24,7 @@ import argparse
 import json
 import math
 import os
+from queue import Empty, Full, Queue
 import socket
 import sys
 import threading
@@ -45,6 +46,7 @@ from protocol import (
     FLAG_LOW_VOLTAGE,
 )
 from pinmap import (
+    BATTERY_ADC_INDEX,
     I2C_BUS, MPU6050_ADDR,
     MOTOR_STBY, MOTOR_A_PWM, MOTOR_A_IN1, MOTOR_A_IN2,
     MOTOR_B_PWM, MOTOR_B_IN1, MOTOR_B_IN2,
@@ -54,6 +56,10 @@ from pinmap import (
 
 # GPIO numbering differs across SBCs; GPIO_CHIP is selected per robot.
 GPIO_CHIP = 4
+OLED_CONTROLLER = "sh1106"
+BATTERY_ADC_VOLTS_PER_COUNT = 12.0 / 825.0
+AUTO_ENABLE_MOTORS = False
+ARM_NEUTRAL_S = 0.25
 PWM_FREQ = 1000
 
 # Slots on each encoder disc. Matches the upstream fossbot library
@@ -114,6 +120,25 @@ CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 CAMERA_FPS = 15
 CAMERA_QUALITY = 80
+
+
+def jpeg_frames(stream):
+    """Split rpicam's concatenated JPEGs, including markers split across reads."""
+    buffer = bytearray()
+    while chunk := stream.read(65536):
+        buffer.extend(chunk)
+        while True:
+            start = buffer.find(b"\xff\xd8")
+            if start < 0:
+                del buffer[:-1]
+                break
+            end = buffer.find(b"\xff\xd9", start + 2)
+            if end < 0:
+                del buffer[:start]
+                break
+            frame = bytes(buffer[start:end + 2])
+            del buffer[:end + 2]
+            yield frame
 
 # The TB6612's IN1/IN2 polarity versus which way a wheel physically turns
 # depends on how the motor leads were soldered, so it varies between robots and
@@ -543,6 +568,19 @@ class Agent:
         self.last_cmd_seq = -1
         self.cmd_echo = 0
         self.stats = {"tx": 0, "rx": 0, "cmd_stale": 0}
+        self.panel_inputs = (0, None)
+        self.network_change = threading.Lock()
+        self.drive_lock = threading.Lock()
+        try:
+            with open("/proc/sys/kernel/random/boot_id") as source:
+                self.boot_id = source.read().strip()
+        except OSError:
+            self.boot_id = None
+        self.auto_enable_host = (
+            socket.gethostbyname(pc_host) if AUTO_ENABLE_MOTORS and pc_host else None
+        )
+        self.auto_enable_inhibited = False
+        self.neutral_since = None
 
         self.tx_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.cmd_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -566,6 +604,7 @@ class Agent:
                 # Only while truly stopped, or the bias absorbs real rotation.
                 self.hw.gyro_bias += GYRO_BIAS_ALPHA * (imu[5] - self.hw.gyro_bias)
             buttons = self.hw.read_buttons()
+            self.panel_inputs = (buttons, adc[BATTERY_ADC_INDEX])
 
             flags = 0
             if self.hw.motors_enabled:
@@ -613,6 +652,8 @@ class Agent:
             cmd = unpack_command(data)
             if cmd is None:
                 continue
+            if self.auto_enable_host and addr[0] != self.auto_enable_host:
+                continue
 
             # Learn where to send telemetry from whoever is commanding us.
             with self.pc_lock:
@@ -620,6 +661,10 @@ class Agent:
                     self.pc_host = addr[0]
                     print(f"[agent] telemetry -> {addr[0]}", flush=True)
 
+            now = time.monotonic()
+            # A bridge may restart its command sequence after losing the link.
+            if now - self.hw.last_command_t > COMMAND_TIMEOUT_S:
+                self.last_cmd_seq = -1
             # Drop reordered stragglers, allowing for sequence wrap.
             if cmd["seq"] <= self.last_cmd_seq and \
                     self.last_cmd_seq - cmd["seq"] < 1000:
@@ -628,11 +673,40 @@ class Agent:
             self.last_cmd_seq = cmd["seq"]
             self.cmd_echo = cmd["seq"]
             self.stats["rx"] += 1
-            self.hw.last_command_t = time.monotonic()
+            self.handle_drive_command(cmd, now)
 
-            if cmd["type"] == CMD_TWIST:
+    def handle_drive_command(self, cmd, now):
+        kind, left, right = cmd["type"], cmd["a"], cmd["b"]
+        if kind not in (CMD_STOP, CMD_TWIST, CMD_DIRECT):
+            return
+        if kind != CMD_STOP and not (math.isfinite(left) and math.isfinite(right)):
+            return
+        with self.drive_lock:
+            if self.auto_enable_host and now - self.hw.last_command_t > COMMAND_TIMEOUT_S:
+                self.hw.motors_enabled = False
+                self.neutral_since = None
+                self.stop_drive()
+            self.hw.last_command_t = now
+            if self.auto_enable_host and not self.hw.motors_enabled:
+                neutral = kind == CMD_STOP or (left == 0.0 and right == 0.0)
+                if (not neutral or self.auto_enable_inhibited or self.hw.estop
+                        or not math.isfinite(self.hw.supply_v)
+                        or self.hw.supply_v < SUPPLY_WARN_V):
+                    self.neutral_since = None
+                elif self.neutral_since is None:
+                    self.neutral_since = now
+                elif now - self.neutral_since >= ARM_NEUTRAL_S:
+                    if self.network_change.acquire(blocking=False):
+                        try:
+                            self.stop_drive()
+                            self.hw.motors_enabled = True
+                            print("[agent] ROS bridge connected; drive enabled", flush=True)
+                        finally:
+                            self.network_change.release()
+                return
+            if kind == CMD_TWIST:
                 self.hw.set_twist(cmd["a"], cmd["b"])
-            elif cmd["type"] == CMD_DIRECT:
+            elif kind == CMD_DIRECT:
                 # Raw duty: suspend the tracking loop so it cannot fight the
                 # caller. Still slew-limited -- the ramp is there to protect the
                 # supply, and direct control has no reason to bypass it.
@@ -640,11 +714,14 @@ class Agent:
                     self.hw.target_l = self.hw.target_r = 0.0
                     self.hw._reset_tracking()
                 self.hw.set_motors(cmd["a"], cmd["b"])
-            elif cmd["type"] == CMD_STOP:
-                with self.hw.lock:
-                    self.hw.target_l = self.hw.target_r = 0.0
-                    self.hw._reset_tracking()
-                self.hw.set_motors(0.0, 0.0, slew=False)
+            else:
+                self.stop_drive()
+
+    def stop_drive(self):
+        with self.hw.lock:
+            self.hw.target_l = self.hw.target_r = 0.0
+            self.hw._reset_tracking()
+        self.hw.set_motors(0.0, 0.0, slew=False)
 
     def control_loop(self):
         """PI velocity loop at 50 Hz, entirely local to the robot."""
@@ -702,14 +779,16 @@ class Agent:
     def watchdog_loop(self):
         while self.running:
             time.sleep(0.05)
-            if self.hw.duty_left == 0.0 and self.hw.duty_right == 0.0:
-                continue
-            if time.monotonic() - self.hw.last_command_t > COMMAND_TIMEOUT_S:
-                print("[agent] command timeout -- stopping motors", flush=True)
-                with self.hw.lock:
-                    self.hw.target_l = self.hw.target_r = 0.0
-                    self.hw._reset_tracking()
-                self.hw.set_motors(0.0, 0.0, slew=False)
+            with self.drive_lock:
+                if time.monotonic() - self.hw.last_command_t <= COMMAND_TIMEOUT_S:
+                    continue
+                auto_disarm = self.auto_enable_host and self.hw.motors_enabled
+                if auto_disarm or self.hw.duty_left != 0.0 or self.hw.duty_right != 0.0:
+                    if auto_disarm:
+                        self.hw.motors_enabled = False
+                        self.neutral_since = None
+                    print("[agent] command timeout -- stopping motors", flush=True)
+                    self.stop_drive()
 
     def service_loop(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -761,14 +840,34 @@ class Agent:
                                   float(req.get("duration", 0.2)))
                 return {"ok": True}
             if op == "enable_motors":
-                self.hw.motors_enabled = bool(req.get("enable", False))
-                if not self.hw.motors_enabled:
-                    self.hw.set_motors(0.0, 0.0, slew=False)
-                return {"ok": True, "enabled": self.hw.motors_enabled}
+                enable = bool(req.get("enable", False))
+                with self.drive_lock:
+                    if not enable:
+                        self.auto_enable_inhibited = True
+                        self.hw.motors_enabled = False
+                        self.stop_drive()
+                        return {"ok": True, "enabled": False}
+                    if self.hw.estop:
+                        return {"ok": False, "error": "Emergency stop is engaged"}
+                    if not self.network_change.acquire(blocking=False):
+                        return {"ok": False, "error": "Wi-Fi change in progress"}
+                    try:
+                        self.auto_enable_inhibited = False
+                        self.stop_drive()
+                        self.hw.motors_enabled = True
+                        self.hw.last_command_t = time.monotonic()
+                        return {"ok": True, "enabled": True}
+                    finally:
+                        self.network_change.release()
             if op == "estop":
-                self.hw.estop = bool(req.get("engage", True))
-                self.hw.set_motors(0.0, 0.0, slew=False)
-                return {"ok": True, "estop": self.hw.estop}
+                with self.drive_lock:
+                    self.hw.estop = bool(req.get("engage", True))
+                    if self.hw.estop:
+                        self.auto_enable_inhibited = True
+                        if self.auto_enable_host:
+                            self.hw.motors_enabled = False
+                    self.stop_drive()
+                    return {"ok": True, "estop": self.hw.estop}
             if op == "closed_loop":
                 self.hw.closed_loop = bool(req.get("enable", True))
                 with self.hw.lock:
@@ -784,6 +883,7 @@ class Agent:
             if op == "status":
                 return {
                     "ok": True,
+                    "boot_id": self.boot_id,
                     "motors_enabled": self.hw.motors_enabled,
                     "estop": self.hw.estop,
                     "imu_ok": self.hw.imu_ok,
@@ -831,6 +931,9 @@ class Agent:
         import subprocess
 
         conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        # Bound how many old frames can wait in the TCP send buffer.
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 32768)
+        conn.settimeout(1.0)
         env = dict(os.environ)
         env["LD_LIBRARY_PATH"] = f"{CAMERA_PREFIX}/lib:" + env.get("LD_LIBRARY_PATH", "")
         # The IPA modules install one level deeper than the pipeline handlers;
@@ -847,39 +950,45 @@ class Agent:
             "--nopreview",
             "--output", "-",
         ]
-        proc = None
-        try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, env=env, bufsize=0)
-            self.hw.camera_ok = True
-            seq = 0
-            buf = bytearray()
-            while self.running:
-                chunk = proc.stdout.read(65536)
-                if not chunk:
-                    break
-                buf.extend(chunk)
-                # MJPEG is a bare concatenation of JPEGs: split on SOI..EOI.
-                while True:
-                    start = buf.find(b"\xff\xd8")
-                    if start < 0:
-                        if len(buf) > 1:
-                            del buf[:-1]
-                        break
-                    end = buf.find(b"\xff\xd9", start + 2)
-                    if end < 0:
-                        if start:
-                            del buf[:start]
-                        break
-                    frame = bytes(buf[start:end + 2])
-                    del buf[:end + 2]
-                    seq += 1
-                    header = pack_camera_header(seq, time.time(), CAMERA_WIDTH,
-                                                CAMERA_HEIGHT, len(frame))
-                    try:
-                        conn.sendall(header + frame)
-                    except OSError:
+        proc = reader = None
+        latest = Queue(maxsize=1)
+        finished = threading.Event()
+
+        def capture(stream):
+            try:
+                for seq, frame in enumerate(jpeg_frames(stream), 1):
+                    if not self.running:
                         return
+                    sample = seq, time.time(), frame
+                    try:
+                        latest.put_nowait(sample)
+                    except Full:
+                        try:
+                            latest.get_nowait()
+                        except Empty:
+                            pass
+                        latest.put_nowait(sample)
+            finally:
+                finished.set()
+
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, env=env, bufsize=0)
+            reader = threading.Thread(target=capture, args=(proc.stdout,), daemon=True)
+            reader.start()
+            self.hw.camera_ok = True
+            while self.running:
+                try:
+                    seq, captured_at, frame = latest.get(timeout=.25)
+                except Empty:
+                    if finished.is_set():
+                        return
+                    continue
+                header = pack_camera_header(seq, captured_at, CAMERA_WIDTH,
+                                            CAMERA_HEIGHT, len(frame))
+                try:
+                    conn.sendall(header + frame)
+                except OSError:
+                    return
         except FileNotFoundError:
             print(f"[agent] camera: rpicam-vid not found under {CAMERA_PREFIX}. "
                   f"Run build_camera_stack.sh.", flush=True)
@@ -894,8 +1003,12 @@ class Agent:
                 except Exception:
                     try:
                         proc.kill()
-                    except Exception:
+                        proc.wait(timeout=1)
+                    except (OSError, subprocess.TimeoutExpired):
                         pass
+                if reader is not None:
+                    reader.join(timeout=1)
+                proc.stdout.close()
             conn.close()
 
     def lidar_loop(self):
@@ -996,6 +1109,8 @@ class Agent:
             threading.Thread(target=self.lidar_loop, daemon=True),
             threading.Thread(target=self.camera_loop, daemon=True),
         ]
+        if OLED_CONTROLLER != "off":
+            threads.append(threading.Thread(target=self.panel_loop, daemon=True))
         for t in threads:
             t.start()
         print(f"[agent] up. telemetry udp/{TELEMETRY_PORT} "
@@ -1010,6 +1125,27 @@ class Agent:
             self.running = False
             time.sleep(0.3)
             self.hw.close()
+
+    def panel_loop(self):
+        from front_panel import connect, run_panel
+
+        def snapshot():
+            buttons, battery_raw = self.panel_inputs
+            return (buttons, battery_raw, self.hw.supply_v,
+                    self.hw.motors_enabled, self.hw.estop)
+
+        def join(network, password):
+            with self.network_change:
+                if self.hw.motors_enabled:
+                    return "Disable drive first"
+                return connect(network, password)
+
+        try:
+            run_panel(snapshot, lambda: self.running,
+                      lambda: not self.hw.motors_enabled, join, OLED_CONTROLLER,
+                      BATTERY_ADC_VOLTS_PER_COUNT)
+        except (ImportError, OSError, RuntimeError) as exc:
+            print(f"[agent] OLED unavailable: {exc}", flush=True)
 
 
 DEFAULT_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)),

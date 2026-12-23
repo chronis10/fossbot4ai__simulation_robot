@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Agent dependencies: GPIO, SPI ADCs, I2C IMU, PMIC voltage readout (vcgencmd).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-lgpio python3-spidev python3-smbus \
-      i2c-tools gpiod libraspberrypi-bin procps \
+      i2c-tools gpiod iproute2 libraspberrypi-bin procps python3-luma.oled \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip3 install --break-system-packages --no-cache-dir rplidar-roboticia
