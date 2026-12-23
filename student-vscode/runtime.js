@@ -13,6 +13,7 @@ function createRuntime(root) {
             if (folder !== root) mounts.set(folder, { target: folder, writable: true });
         const env = ['HOME=/tmp', 'PYTHONPATH=/classroom/sdk', 'ROS_DOMAIN_ID=' + session.domain,
             'GZ_PARTITION=' + session.partition, 'LIBGL_ALWAYS_SOFTWARE=1', 'LP_NUM_THREADS=4'];
+        if (session.sharedRuntime) env.push('RMW_IMPLEMENTATION=' + session.sharedRuntime.rmw);
         if (session.world) {
             const directory = path.dirname(session.world);
             env.push('FOSSBOT_WORLD=' + session.world,
@@ -33,7 +34,7 @@ function createRuntime(root) {
         return ['docker', 'run', '--pull=never', ...(interactive ? ['-i'] : []), '--rm', '--init',
             '--network=host', '--ipc=host', ...(name ? ['--name', name, '--stop-signal', 'SIGINT'] : []), '--user', process.getuid() + ':' + process.getgid(),
             ...env.flatMap(value => ['-e', value]), ...volumes, ...(cwd ? ['-w', cwd] : []),
-            image, ...args];
+            session.sharedRuntime?.image || image, ...args];
     };
 }
 

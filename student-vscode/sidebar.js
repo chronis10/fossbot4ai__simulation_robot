@@ -60,7 +60,7 @@ function registerControls(context, viewers, getTarget, getScript, manual) {
                 <section><h3>Lesson</h3><p id="status" role="status"></p><button disabled id="run" class="start">▶ Run Python file</button><button id="stop" class="stop" hidden></button></section>
                 <details open><summary>Sensor views</summary><div id="views"></div></details>
                 <details><summary>Desktop windows</summary><div id="windows"></div><button id="sensorPreview" hidden></button></details>
-                <details id="maps" hidden><summary>Gazebo maps</summary><p id="mapStatus" role="status"></p><button id="save">Save current map</button><button id="load">Load base map</button></details>
+                <details id="maps" hidden><summary id="mapHeading">Gazebo maps</summary><p id="mapStatus" role="status"></p><button id="save">Save current map</button><button id="load">Load base map</button></details>
                 <details id="manual"><summary>Manual driving</summary><p id="driveHint"></p><button id="keyboard">Keyboard</button><button id="gamepad">Gamepad</button>
                 <button id="drivePad" hidden>Keyboard driving area</button><button id="endDrive" hidden>End manual driving</button></details>
                 <script nonce="${nonce}">(${classroomControls.toString()})();</script>`;

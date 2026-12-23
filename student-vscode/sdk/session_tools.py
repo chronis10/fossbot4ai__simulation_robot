@@ -64,8 +64,32 @@ def request_map(node, filename):
         raise ValueError(f'Map server rejected the map (code {result.result}). Check the YAML and its image.')
 
 
-def drive(node):
-    writer = node.create_publisher(Twist, '/cmd_vel', 1)
+def stop_navigation(node, writer):
+    from action_msgs.srv import CancelGoal
+
+    actions = ('navigate_to_pose', 'navigate_through_poses', 'follow_waypoints',
+               'follow_path', 'assisted_teleop', 'drive_on_heading', 'backup', 'spin')
+    clients = [node.create_client(CancelGoal, f'/{name}/_action/cancel_goal') for name in actions]
+    deadline = time.monotonic() + 1.5
+    futures = {}
+    try:
+        while time.monotonic() < deadline:
+            writer.publish(Twist())
+            for client in clients:
+                if client not in futures and client.service_is_ready():
+                    futures[client] = client.call_async(CancelGoal.Request())
+            if len(futures) == len(clients) and all(future.done() for future in futures.values()):
+                return
+            rclpy.spin_once(node, timeout_sec=.03)
+    finally:
+        for client in clients:
+            node.destroy_client(client)
+
+
+def drive(node, hardware=False):
+    writer = node.create_publisher(Twist, '/fossbot/manual_cmd_vel' if hardware else '/cmd_vel', 1)
+    if hardware:
+        stop_navigation(node, writer)
     lock = Lock()
     latest = None
     closed = False
@@ -109,7 +133,7 @@ if __name__ == '__main__':
     node = rclpy.create_node(f'classroom_controls_{os.getpid()}')
     try:
         if sys.argv[1] == 'drive':
-            drive(node)
+            drive(node, 'hardware' in sys.argv[2:])
         elif sys.argv[1] == 'load':
             load_map(node, sys.argv[2])
         elif sys.argv[1] == 'ready':

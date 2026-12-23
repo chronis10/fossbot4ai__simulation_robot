@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const path = require('path');
 const { randomUUID } = require('crypto');
+const { lookup } = require('dns').promises;
 const fs = require('fs');
 const os = require('os');
 const { execFile } = require('child_process');
@@ -23,6 +24,7 @@ function activate(context) {
     let doc, activeFile, stopping = false, lastStatus = '';
     const pids = new Map();
     function helper(session, action, ...args) {
+        if (action === 'drive' && session.sharedBridge) args.push('hardware');
         return runtime(['/usr/bin/python3', '/classroom/sdk/session_tools.py', action, ...args], session, {
             interactive: action === 'drive',
             read: action === 'load' ? [path.dirname(args[0])] : [],
@@ -31,12 +33,13 @@ function activate(context) {
     const manual = createManual(helper, () => refresh(), output);
     const canRun = () => Boolean(!activeFile && !connecting && target?.ready && !mapBusy && !manual.mode &&
         doc?.uri.scheme === 'file' && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri));
-    const hasContainer = () => Boolean(target && backend && !connecting);
+    const hasContainer = () => Boolean(target && (backend || target.sharedBridge) && !connecting);
     const refreshControls = registerControls(context, viewers, () => target, () => ({
         running: Boolean(activeFile), stopping: stopping || !lesson, connecting, mapBusy,
         manualMode: manual.mode, manualReady: manual.ready, hasContainer: hasContainer(),
         filename: activeFile || (doc && !doc.isClosed ? path.basename(doc.fileName) : ''),
-        connection: target?.connection, mapStatus: target?.mapStatus, managed: Boolean(target?.directory), ready: target?.ready,
+        connection: target?.connection, mapStatus: target?.mapStatus,
+        managed: Boolean(target?.directory || target?.mapContainer), physicalMaps: Boolean(target?.mapContainer), ready: target?.ready,
         status: activeFile ? (stopping ? 'Stopping ' : 'Running ') + activeFile :
             (!target ? 'Choose a connection to begin.' : !target.ready ? target.connection : manual.mode ? 'Manual driving is active.' : lastStatus ||
              (doc && !doc.isClosed && vscode.workspace.getWorkspaceFolder(doc.uri) ?
@@ -127,14 +130,40 @@ function activate(context) {
             }
             await disconnect();
             if (!hardware) directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fossbot-classroom-'));
-            const name = 'fossbot-classroom-' + randomUUID();
+            let sharedBridge, sharedRuntime, mapContainer;
+            if (hardware) {
+                const address = await lookup(host, { family: 4 }).then(result => result.address, () => host);
+                const { stdout } = await exec('docker', ['ps',
+                    '--filter', 'label=org.fossbot.robot-host=' + address,
+                    '--filter', 'label=org.fossbot.robot-domain=' + domain,
+                    '--format', '{{.Names}}'], { timeout: 5000 });
+                sharedBridge = stdout.trim().split('\n').filter(Boolean)[0];
+                if (sharedBridge) {
+                    const details = await exec('docker', ['inspect', '--format', '{{json .Config}}',
+                        sharedBridge], { timeout: 5000 });
+                    const shared = JSON.parse(details.stdout);
+                    if (shared.Labels?.['org.fossbot.ros-rmw'] === 'rmw_cyclonedds_cpp') {
+                        sharedRuntime = {image: shared.Image, rmw: 'rmw_cyclonedds_cpp'};
+                    }
+                    const maps = await exec('docker', ['ps',
+                        '--filter', 'label=org.fossbot.slam-domain=' + domain,
+                        '--format', '{{.Names}}'], { timeout: 5000 });
+                    mapContainer = maps.stdout.trim().split('\n').filter(Boolean)[0];
+                }
+            }
+            const name = sharedBridge || 'fossbot-classroom-' + randomUUID();
             const session = {
                 name, hardware, domain, mode, host, directory, world: world?.fsPath, partition: name,
+                sharedBridge, sharedRuntime, mapContainer,
                 connection: hardware ? 'Waiting for robot odometry…' : 'Waiting for simulation…',
             };
             lastStatus = '';
             output.appendLine('Selected ' + mode);
-            backend = await task('Connection', runtime(args, session, { name }));
+            if (sharedBridge) {
+                output.appendLine('Using the running bridge ' + sharedBridge);
+            } else {
+                backend = await task('Connection', runtime(args, session, { name }));
+            }
             target = session;
             viewers.start(session);
             refresh();
@@ -186,8 +215,42 @@ function activate(context) {
     });
     command('fossbotClassroom.map', async action => {
         const session = selected();
-        if (connecting || !['save','load'].includes(action) || !session.directory || !session.ready || mapBusy) return;
+        if (connecting || !['save','load'].includes(action) || !(session.directory || session.mapContainer) || !session.ready || mapBusy) return;
         if (action === 'load' && (activeFile || manual.mode)) return;
+        if (session.mapContainer) {
+            async function mapTool(operation, ...args) {
+                try {
+                    const result = await exec('docker', ['exec', session.mapContainer, '/entrypoint.sh',
+                        'python3', '/config/physical_maps.py', operation, ...args], { timeout: operation === 'load' ? 210000 : 90000 });
+                    return result.stdout.trim();
+                } catch (error) {
+                    output.appendLine(error.message);
+                    throw new Error(error.stderr?.trim().split('\n').pop() || 'Robot map operation failed.');
+                }
+            }
+            mapBusy = true; refresh();
+            try {
+                const names = JSON.parse(await mapTool('list'));
+                if (action === 'load' && !names.length) {
+                    session.mapStatus = 'No robot maps saved yet.';
+                    return;
+                }
+                const name = action === 'save' ? await vscode.window.showInputBox({
+                    title: 'Save the robot map', prompt: 'Name this map',
+                    validateInput: value => !/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,79}$/u.test(value) ? 'Enter a map name with letters, numbers, spaces, hyphens or underscores.' :
+                        names.includes(value) ? 'A map with this name already exists.' : null,
+                }) : await vscode.window.showQuickPick(names, {
+                    title: 'Load a robot map', placeHolder: 'You’ll set the robot’s current pose in RViz.',
+                });
+                if (!name || target !== session) return;
+                session.mapStatus = action === 'save' ? 'Saving the robot map…' : 'When the map appears, use 2D Pose Estimate in RViz.';
+                refresh();
+                await mapTool(action, name, ...(action === 'load' ? ['--rviz-pose'] : []));
+                session.mapStatus = (action === 'save' ? 'Saved · ' : 'Loaded · ') + name;
+            } catch (error) { session.mapStatus = error.message; throw error; }
+            finally { mapBusy = false; refresh(); }
+            return;
+        }
         const folder = vscode.workspace.getWorkspaceFolder(doc?.uri || vscode.Uri.file(root)) || vscode.workspace.workspaceFolders?.[0];
         if (!folder) throw new Error('Open a lesson folder to use maps.');
         mapBusy = true; refresh();

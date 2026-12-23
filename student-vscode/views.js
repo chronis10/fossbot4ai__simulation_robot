@@ -1,6 +1,9 @@
 const vscode = require('vscode');
 const { spawn } = require('child_process');
 const readline = require('readline');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { registerMonitor } = require('./sidebar');
 
 const views = {
@@ -49,11 +52,20 @@ function createViews(context, output, runtime) {
         if (key === 'gazebo') {
             args = ['/usr/bin/python3', '/classroom/sim/open-gazebo.py', ...(previewActive ? ['--sensors'] : [])];
         } else if (key === 'rviz') {
-            args = ['sh', '/classroom/sim/open-rviz.sh', '--ros-args', '-p', 'use_sim_time:=' + !hardware];
+            args = ['sh', '/classroom/sim/open-rviz.sh',
+                ...(target.sharedBridge ? ['--fixed-frame', 'map'] : []),
+                '--ros-args', '-p', 'use_sim_time:=' + !hardware];
         } else {
             args = ['/usr/bin/python3', '/classroom/sdk/preview.py', key, ...(hardware ? ['--hardware'] : [])];
         }
-        const [bin, ...argv] = runtime(args, target, { desktop, interactive });
+        const options = { desktop, interactive };
+        if (key === 'rviz' && target.sharedBridge) {
+            const waypointFolder = path.join(os.homedir(), '.local', 'share', 'fossbot-nav2', 'waypoints');
+            fs.mkdirSync(waypointFolder, { recursive: true });
+            options.write = [waypointFolder];
+            options.cwd = waypointFolder;
+        }
+        const [bin, ...argv] = runtime(args, target, options);
         const child = spawn(bin, argv);
         function close() {
             if (open.get(key) !== close) return;

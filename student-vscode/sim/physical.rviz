@@ -1,0 +1,105 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+  - Class: nav2_rviz_plugins/Navigation 2
+    Name: Navigation 2
+Visualization Manager:
+  Global Options:
+    Fixed Frame: base_footprint
+    Background Color: 45; 48; 53
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Ground grid
+      Enabled: true
+      Cell Size: 0.5
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/Map
+      Name: Live occupancy map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: fossbot_rviz/CameraInset
+      Name: Robot camera
+      Enabled: true
+      Topic:
+        Value: /camera/image_raw
+        Depth: 1
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+      Value: true
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar returns
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+      Style: Spheres
+      Size (m): 0.025
+      Color Transformer: FlatColor
+      Color: 255; 65; 45
+      Decay Time: 0
+    - Class: rviz_default_plugins/Marker
+      Name: Live LiDAR overlay
+      Enabled: false
+      Topic:
+        Value: /fossbot/rviz_lidar
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Route waypoints
+      Enabled: true
+      Topic:
+        Value: /waypoints
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Path
+      Name: Waypoint preview
+      Enabled: true
+      Topic:
+        Value: /fossbot/waypoint_preview
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+      Line Style: Billboards
+      Line Width: 0.035
+      Color: 60; 160; 255
+      Offset:
+        Z: 0.015
+    - Class: rviz_default_plugins/Path
+      Name: Controller path
+      Enabled: true
+      Topic:
+        Value: /received_global_plan
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+      Line Style: Billboards
+      Line Width: 0.045
+      Color: 40; 225; 120
+      Offset:
+        Z: 0.025
+    - Class: rviz_default_plugins/RobotModel
+      Name: FOSSBot v2
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/SetInitialPose
+    - Class: nav2_rviz_plugins/GoalTool
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Target Frame: base_footprint
+      Distance: 4
+      Pitch: 0.9
+      Yaw: 3.35
+Window Geometry:
+  Width: 1120
+  Height: 800

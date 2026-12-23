@@ -25,6 +25,25 @@ Open your lesson folder and its Python script. Choose **Simulation · local less
 
 A local stage should contain a Gazebo Harmonic SDF world with ground and a clear robot start at (0, 0). The launcher spawns FOSSBot there. Place referenced models beside the world or in its `models` folder so the container can read them. A same-stem Nav2 map YAML beside the world supplies the reference grid, for example `maze.yaml` for `maze.world`. Otherwise the mapper starts with an unexplored 20 × 20 m grid centred at the origin. Supply a map YAML for larger environments.
 
+## Physical robot maps
+
+When Classroom connects to a shared hardware bridge with SLAM Toolbox,
+open **Robot maps** in the sidebar. **Save current map** stores the occupancy
+grid and the SLAM data needed to resume mapping. **Load saved map** opens a
+map saved by this panel. Once the map appears in RViz, use **2D Pose Estimate**
+within 90 seconds to click the robot’s current location and drag in the
+direction it faces. Loading cancels the current goal and pauses navigation while
+it waits for the pose. If the time expires, load the map again and set the pose.
+Check the live scan against the walls before sending a goal. An occupancy grid exported on its
+own does not contain the SLAM data needed to resume mapping.
+
+In physical RViz, **Waypoint / Nav Through Poses Mode** lets you add poses
+with **Nav2 Goal**. Numbered arrows mark the queued waypoints. The blue line
+previews a valid route through them without moving the robot. Choose **Start
+Nav Through Poses** to drive, then follow the green **Controller path** display
+for the path the controller receives. **Save WPs** and **Load WPs** store
+waypoint lists as YAML files. Keep those files with the map they refer to.
+
 ## Gazebo maps and manual driving
 
 In a local lesson simulation, **Gazebo maps → Save current map** saves the scan-updated grid to `maps/<name>/<name>.yaml` and its PGM image in the workspace. **Load base map** lists saved maps or lets you browse to a Nav2 YAML. Loading replaces the reference grid for the current session. Scans continue to update the live grid. Choose a map surveyed in the same world coordinates. Reconnecting starts the world with its original base map.

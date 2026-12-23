@@ -66,7 +66,11 @@ function classroomControls() {
         el('stop').hidden = !d.running; el('stop').disabled = d.stopping;
         el('stop').textContent = '■ Stop '+(d.filename || 'lesson'); el('status').textContent = d.status;
         el('maps').hidden = !d.managed;
-        el('mapStatus').textContent = d.mapStatus || 'Save the live occupancy grid or open a saved base map.';
+        el('mapHeading').textContent = d.physicalMaps ? 'Robot maps' : 'Gazebo maps';
+        el('load').textContent = d.physicalMaps ? 'Load saved map' : 'Load base map';
+        el('mapStatus').textContent = d.mapStatus || (d.physicalMaps ?
+            'The robot starts with a fresh map. Save this map or load a saved one.' :
+            'Save the live occupancy grid or open a saved base map.');
         el('save').disabled = !d.ready || d.mapBusy;
         el('load').disabled = !d.ready || d.running || !!d.manualMode || d.mapBusy;
         el('sensorPreview').hidden = !d.canPreview;
