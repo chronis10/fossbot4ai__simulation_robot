@@ -4,7 +4,7 @@ import json
 import math
 
 
-BOOLEANS = {"motor_left_invert", "motor_right_invert", "auto_enable_motors"}
+BOOLEANS = {"motor_left_invert", "motor_right_invert", "auto_enable_motors", "pc_host_only"}
 INTEGERS = {"gpio_chip": (0, 64), "encoder_ticks_per_rev": (1, 10000),
             "camera_width": (1, 4096), "camera_height": (1, 4096),
             "camera_fps": (1, 120), "camera_quality": (1, 100)}

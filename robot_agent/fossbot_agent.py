@@ -59,6 +59,8 @@ GPIO_CHIP = 4
 OLED_CONTROLLER = "sh1106"
 BATTERY_ADC_VOLTS_PER_COUNT = 12.0 / 825.0
 AUTO_ENABLE_MOTORS = False
+# With --pc-host, ignore commands, service requests and sensor streams from other hosts.
+PC_HOST_ONLY = False
 ARM_NEUTRAL_S = 0.25
 PWM_FREQ = 1000
 
@@ -579,6 +581,9 @@ class Agent:
         self.auto_enable_host = (
             socket.gethostbyname(pc_host) if AUTO_ENABLE_MOTORS and pc_host else None
         )
+        self.allowed_host = (
+            socket.gethostbyname(pc_host) if PC_HOST_ONLY and pc_host else None
+        )
         self.auto_enable_inhibited = False
         self.neutral_since = None
 
@@ -653,6 +658,8 @@ class Agent:
             if cmd is None:
                 continue
             if self.auto_enable_host and addr[0] != self.auto_enable_host:
+                continue
+            if not self._allowed(addr):
                 continue
 
             # Learn where to send telemetry from whoever is commanding us.
@@ -798,14 +805,20 @@ class Agent:
         srv.settimeout(0.5)
         while self.running:
             try:
-                conn, _ = srv.accept()
+                conn, addr = srv.accept()
             except socket.timeout:
                 continue
             except OSError:
                 break
+            if not self._allowed(addr):
+                conn.close()
+                continue
             threading.Thread(target=self._serve_client, args=(conn,),
                              daemon=True).start()
         srv.close()
+
+    def _allowed(self, addr):
+        return self.allowed_host is None or addr[0] == self.allowed_host
 
     def _serve_client(self, conn):
         conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -917,6 +930,9 @@ class Agent:
                 continue
             except OSError:
                 break
+            if not self._allowed(addr):
+                conn.close()
+                continue
             print(f"[agent] camera client {addr}", flush=True)
             self._stream_camera(conn)
         srv.close()
@@ -935,13 +951,18 @@ class Agent:
         conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 32768)
         conn.settimeout(1.0)
         env = dict(os.environ)
-        env["LD_LIBRARY_PATH"] = f"{CAMERA_PREFIX}/lib:" + env.get("LD_LIBRARY_PATH", "")
-        # The IPA modules install one level deeper than the pipeline handlers;
-        # pointing at lib/libcamera gives "No IPA found" and no auto-exposure.
-        env["LIBCAMERA_IPA_MODULE_PATH"] = f"{CAMERA_PREFIX}/lib/libcamera/ipa"
+        rpicam = f"{CAMERA_PREFIX}/bin/rpicam-vid"
+        if os.path.exists(rpicam):
+            env["LD_LIBRARY_PATH"] = f"{CAMERA_PREFIX}/lib:" + env.get("LD_LIBRARY_PATH", "")
+            # The IPA modules install one level deeper than the pipeline handlers;
+            # pointing at lib/libcamera gives "No IPA found" and no auto-exposure.
+            env["LIBCAMERA_IPA_MODULE_PATH"] = f"{CAMERA_PREFIX}/lib/libcamera/ipa"
+        else:
+            # Raspberry Pi OS ships a working rpicam-vid; Ubuntu needs build_camera_stack.sh.
+            rpicam = "/usr/bin/rpicam-vid"
 
         cmd = [
-            f"{CAMERA_PREFIX}/bin/rpicam-vid",
+            rpicam,
             "--codec", "mjpeg",
             "--width", str(CAMERA_WIDTH), "--height", str(CAMERA_HEIGHT),
             "--framerate", str(CAMERA_FPS),
@@ -990,8 +1011,8 @@ class Agent:
                 except OSError:
                     return
         except FileNotFoundError:
-            print(f"[agent] camera: rpicam-vid not found under {CAMERA_PREFIX}. "
-                  f"Run build_camera_stack.sh.", flush=True)
+            print(f"[agent] camera: rpicam-vid not found under {CAMERA_PREFIX} or /usr/bin. "
+                  f"Install rpicam-apps or run build_camera_stack.sh.", flush=True)
         except Exception as exc:
             print(f"[agent] camera stopped: {exc}", flush=True)
         finally:
@@ -1026,6 +1047,9 @@ class Agent:
                 continue
             except OSError:
                 break
+            if not self._allowed(addr):
+                conn.close()
+                continue
             print(f"[agent] lidar client {addr}", flush=True)
             self._stream_lidar(conn)
         srv.close()
