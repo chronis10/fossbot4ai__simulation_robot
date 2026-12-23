@@ -41,6 +41,7 @@ In VS Code, use **File → Open Folder…** and select the cloned repository. Op
 1. On a FOSSBot v2 with a Raspberry Pi 5 running 64-bit Ubuntu 24.04, follow [Robot setup](README.md#robot-setup-once-per-robot) to install the Python agent. Keep the PC and Pi on the same local network and check that the agent is running. Stop any other hardware bridge running on the PC.
 2. In Classroom choose **Physical robot → Connect** and enter the Pi's local IP address. If simulation is running, use **Change target…** first. Classroom starts the ROS 2 bridge on the PC.
 3. For a first check without motion, use [`observe.py`](student-vscode/examples/observe.py) on a robot with a working lidar and camera. For further hardware exercises, see the [Classroom guide](student-vscode/README.md).
+4. For mapping, saved maps and Nav2 navigation on the robot, start the [shared physical stack](README.md#map-and-navigate-with-a-physical-robot) before you connect.
 
 ## Optional: use Jupyter notebooks
 

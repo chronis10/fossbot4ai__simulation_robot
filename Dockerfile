@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-slam-toolbox \
       ros-jazzy-navigation2 \
       ros-jazzy-nav2-bringup \
+      ros-jazzy-rmw-cyclonedds-cpp \
       ros-jazzy-ros-gz \
       python3-ipykernel python3-matplotlib python3-pil \
       libegl-mesa0 libgl1-mesa-dri \

@@ -98,6 +98,40 @@ Prepare the Pi once using [Robot setup](#robot-setup-once-per-robot). Put the PC
 
 For a first hardware check, open [observe.py](student-vscode/examples/observe.py) and click **Run observe.py** to read the robot’s sensors. Hardware motion requires `robot.enable_motors()`. Waypoint navigation also requires Nav2 and localization running on the hardware ROS domain. For manual driving, Gazebo map saving and loading, and the Python API, see the [extension guide](student-vscode/README.md).
 
+### Map and navigate with a physical robot
+
+For SLAM mapping, saved maps and Nav2 goals on real hardware, run the shared
+physical stack on the PC. It starts four containers on ROS domain 43: the
+hardware bridge, SLAM Toolbox with Nav2, the RViz LiDAR overlay and the
+waypoint route preview. Classroom finds and reuses them when you connect to the
+same robot address. Build the image first with `docker compose build`.
+
+```bash
+scripts/physical_stack.sh deploy
+scripts/physical_stack.sh start <robot-ip>
+```
+
+`deploy` copies the launch, SLAM, Nav2 and bridge settings from the repository
+into `~/.local/share/fossbot-nav2`. Saved maps live in its `maps` folder and
+waypoint lists in `waypoints`. Both stay on the PC and are never overwritten or
+committed. Nav2 uses the same parameters as the simulator,
+[student-vscode/sim/nav2.yaml](student-vscode/sim/nav2.yaml), so a route tuned
+in one behaves the same in the other.
+
+Before you drive a new robot, review [physical/bridge-physical.yaml](physical/bridge-physical.yaml).
+Its gyro odometry values come from the reference robot. Set `odom_gyro_weight`
+to `0.0` until you have measured your robot's gyro sign and bias.
+
+After you edit those files, run `scripts/physical_stack.sh check` to list
+differences, then `deploy` and restart the containers:
+
+```bash
+docker restart fossbot-physical-bridge fossbot-nav2 fossbot-rviz-lidar fossbot-route-preview
+```
+
+To use a different robot address, remove the four containers with `docker rm -f`
+and run `start` again.
+
 ## Requirements
 
 **Robot**
@@ -192,6 +226,9 @@ with `--pc-host` set to the bridge PC's address to enable driving automatically.
 The agent waits for neutral commands from that PC and disables the drive if the
 command link drops. A manual disable or e-stop requires an explicit motor
 enable to resume. Leave auto-enable off during standalone floor calibration.
+
+Set `"pc_host_only": true` as well to make the agent ignore commands, service
+requests and LiDAR or camera clients from any host other than `--pc-host`.
 
 ## Quick start
 
@@ -446,6 +483,9 @@ Ubuntu 24.04 cannot drive a Raspberry Pi 5 camera with its own packages: it
 ships libcamera 0.2.0, whose only Raspberry Pi IPA is for the Pi 4 ISP (VC4).
 The Pi 5's PiSP needs a newer libcamera, and `rpicam-apps` and `picamera2` are
 not packaged. `cam --list` comes up empty even though the sensor probes fine.
+
+On Raspberry Pi OS the system `rpicam-vid` already supports the Pi 5 camera.
+The agent uses it when no custom build exists under `camera_prefix`.
 
 `setup_robot.sh --camera` builds `libpisp`, Raspberry Pi's `libcamera` fork and
 `rpicam-apps` into `~/fossbot/opt/camera` on the robot (it survives container

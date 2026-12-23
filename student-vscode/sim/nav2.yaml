@@ -1,5 +1,6 @@
-# Nav2 parameters tuned on the physical FOSSBot (copied from the robot's runtime nav2.yaml).
-# classroom.launch.py rewrites use_sim_time, the behavior-tree path and allow_unknown.
+# Nav2 parameters tuned on the physical FOSSBot, shared by the robot and the simulator.
+# scripts/physical_stack.sh deploys this file for the robot. classroom.launch.py rewrites
+# the behavior-tree path and allow_unknown for the simulator.
 amcl:
   ros__parameters:
     alpha1: 0.2

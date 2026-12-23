@@ -1,0 +1,46 @@
+# Bridge settings for the shared physical stack (scripts/physical_stack.sh).
+# The gyro odometry values were calibrated on the reference robot. On another robot,
+# set odom_gyro_weight to 0.0 until you have measured its gyro sign and bias
+# (README, "Per-robot setup").
+/fossbot_bridge:
+  ros__parameters:
+    wheel_radius: 0.03524
+    wheel_track: 0.1866
+    encoder_ticks_per_rev: 20.0
+    odom_frame: odom
+    base_frame: base_footprint
+    imu_frame: base_link
+    publish_tf: true
+    odom_gyro_weight: 0.8
+    odom_gyro_sign: 1.0
+    odom_gyro_bias: 0.012
+    odom_velocity_filter_s: 0.12
+    on_line_threshold: 200
+    battery_source: rail
+    battery_rail_full_v: 4.9
+    battery_rail_empty_v: 4.65
+    battery_adc_index: 11
+    battery_divider_ratio: 3.0
+    battery_cells: 2
+    battery_smoothing_s: 10.0
+    ir_range_min: 0.05
+    ir_range_max: 0.4
+    cmd_rate_hz: 50.0
+/fossbot_lidar:
+  ros__parameters:
+    frame_id: lidar_scan_frame
+    angle_bins: 360
+    range_min: 0.15
+    range_max: 12.0
+    angle_offset_deg: -90.0
+    invert: true
+/fossbot_camera:
+  ros__parameters:
+    frame_id: camera_optical_frame
+    publish_raw: true
+    horizontal_fov_deg: 66.0
+/fossbot_dashboard:
+  ros__parameters:
+    mode: auto
+    wheel_radius: 0.03524
+    text_period_s: 3.0
