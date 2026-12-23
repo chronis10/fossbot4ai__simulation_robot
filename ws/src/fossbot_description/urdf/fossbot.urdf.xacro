@@ -196,14 +196,14 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_mount_v2.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/top_moount_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/top_mount_v2.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -212,14 +212,14 @@
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar_deck_raised_10mm.stl" scale="0.001 0.001 0.001"/>
     </geometry>
     <material name="silver"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(arg description_dir)/meshes/lidar_base_1_1.stl" scale="0.001 0.001 0.001"/>
+      <mesh filename="file://$(arg description_dir)/meshes/lidar_deck_raised_10mm.stl" scale="0.001 0.001 0.001"/>
     </geometry>
   </collision>
 </link>
@@ -328,7 +328,8 @@
 </joint>
 
 <joint name="lidar_joint" type="fixed">
-  <origin xyz="-0.000285 -0.015746 0.135" rpy="0 0 0"/>
+  <!-- The raised deck lifts the LiDAR 10 mm above the original 0.135 m mount. -->
+  <origin xyz="-0.000285 -0.015746 0.145" rpy="0 0 0"/>
   <parent link="lidar_base"/>
   <child link="lidar"/>
 </joint>

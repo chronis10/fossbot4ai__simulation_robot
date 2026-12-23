@@ -2,6 +2,11 @@
 # Re-vendor the URDF and meshes from the simulator's description package.
 # Keeps fossbot_description in step with FOSSBotEduSim without making the
 # bridge depend on that workspace at build time.
+#
+# Local hardware changes not in the simulator package, to re-apply after syncing:
+#   - top_mount uses meshes/top_mount_v2.stl (the replacement top cover)
+#   - lidar_base uses meshes/lidar_deck_raised_10mm.stl and lidar_joint sits at
+#     z = 0.145 m (the deck raises the LiDAR 10 mm)
 set -e
 cd "$(dirname "$0")/.."
 SRC="${1:-../FOSSBotEduSim/ws_fossbot/src/fossbot_educational_description}"
