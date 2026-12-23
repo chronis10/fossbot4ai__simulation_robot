@@ -127,9 +127,11 @@ def generate_launch_description():
     model = session_dir / "fossbot.urdf"
     model.write_text(robot_xml)
     nav_launch = Path(get_package_share_directory("nav2_bringup")) / "launch"
-    nav_params = RewrittenYaml(source_file=str(nav_launch.parent / "params/nav2_params.yaml"),
-                               param_rewrites={"robot_base_frame": "base_footprint",
-                                               "enable_stamped_cmd_vel": "false"})
+    # Share the physical robot's tuned controller, footprint, speed limits and behavior tree.
+    # Classroom worlds can start fully unexplored, so planning through unknown cells stays on.
+    nav_params = RewrittenYaml(source_file=str(folder / "nav2.yaml"),
+                               param_rewrites={"default_nav_to_pose_bt_xml": str(folder / "navigate.xml"),
+                                               "allow_unknown": "true"})
     models = [str(world.parent), str(world.parent / "models"), os.environ.get("GZ_SIM_RESOURCE_PATH", "")]
     def cleanup(event, context):
         if session:

@@ -50,7 +50,7 @@
   </xacro:macro>
   <xacro:range_probe id="ultrasonic" xyz="0.0405 0 0.0265" rpy="0 0 0" topic="/fossbot/sim/range/ultrasonic" minimum="0.02" maximum="4.0" halfangle="0.131" size="0.009 0.032 0.012" color="0.57 0.60 0.62 1"/>
   <xacro:macro name="perimeter" params="side xyz angle">
-    <xacro:range_probe id="ir_${side}" xyz="${xyz}" rpy="0 0 ${angle}" topic="/fossbot/sim/range/${side}" minimum="0.015" maximum="0.30" halfangle="0.035" size="0.006 0.013 0.0044" color="0.9 0.04 0.04 1"/>
+    <xacro:range_probe id="ir_${side}" xyz="${xyz}" rpy="0 0 ${angle}" topic="/fossbot/sim/range/${side}" minimum="0.015" maximum="0.40" halfangle="0.035" size="0.006 0.013 0.0044" color="0.9 0.04 0.04 1"/>
   </xacro:macro>
   <xacro:perimeter side="front_left"  xyz="0.028 0.0529 0.04325" angle="${pi/6}"/>
   <xacro:perimeter side="front_right" xyz="0.028 -0.0529 0.04325" angle="${-pi/6}"/>

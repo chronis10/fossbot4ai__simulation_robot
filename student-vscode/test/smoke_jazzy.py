@@ -52,7 +52,7 @@ def check_simulation():
         robot.wait_for_map()
         frame = robot.get_image()
         distance = robot.get_distance()
-        if frame.shape != (240, 320, 3) or frame.max() == frame.min():
+        if frame.shape != (480, 640, 3) or frame.max() == frame.min():
             raise RuntimeError(f"Expected a rendered camera image, got shape {frame.shape}")
         if not 1.0 < distance < 1.6:
             raise RuntimeError(f"Expected the lesson wall about 1.4 m ahead, got {distance:.3f} m")

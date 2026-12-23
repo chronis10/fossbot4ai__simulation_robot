@@ -99,7 +99,7 @@ Choose **Simulation · local lesson** for the v2 robot with the standard camera,
 
 | View | What students can do in Python |
 | --- | --- |
-| Proximity sensors | Call `get_distance("ultrasonic")` for the forward cone (up to 4 m). Call `get_ir_distance(position)` for the four short-range IR probes (up to 0.30 m). Positions are `front_left`, `front_right`, `side_left`, and `side_right`. All return metres, or `math.inf` for no return. |
+| Proximity sensors | Call `get_distance("ultrasonic")` for the forward cone (up to 4 m). Call `get_ir_distance(position)` for the four short-range IR probes (up to 0.40 m, matching the physical bridge). Positions are `front_left`, `front_right`, `side_left`, and `side_right`. All return metres, or `math.inf` for no return. |
 | Floor IR | Use `get_floor_distance(position)` for clearance in metres and `get_floor_sensor(position)` for reflected brightness from 0 (black) to 1023 (white). Positions are `left`, `center`, and `right`. Use `check_on_line(position, threshold=200)` for dark markings within reach of the probe. Materials and lighting affect the reading. |
 | Light and sound | Read relative scene brightness with `get_light_sensor()` (0–1023). The light slider scales this reading. The sound slider supplies `get_noise_detection()` (0–100 percent) for repeatable classroom experiments. |
 | Switches | Hold SW1–SW4 with the mouse, Space, or Enter. Read each switch with `is_button_pressed(1)` through `is_button_pressed(4)`. |
