@@ -118,7 +118,22 @@ Choose **Simulation · local lesson** for the v2 robot with the standard camera,
 
 With a classroom simulation connected, click **Show sensor overlay** under **Desktop windows** to open Gazebo Harmonic with the onboard camera and the **Visualize lidar** tool. Refresh the topic list and select `/scan` or a scan under `/fossbot/sim/range/` to draw it in the scene. The RViz range displays show the perimeter, floor and ultrasonic beams together.
 
-The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the two gray transducers fit the round front openings for ultrasonic ranging. Yellow marks the LDR and black marks the microphone, both behind the right-hand oval window of the front band, where the LDR looks forward at the room. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/sim/hat/state`; physical bridge drivers are maintained separately.
+The colored blocks mark the sensing faces on the classroom CAD model. The four red blocks are perimeter IR, the three orange blocks below are floor IR, and the two gray transducers fit the round front openings for ultrasonic ranging. Yellow marks the LDR and black marks the microphone, both behind the right-hand oval window of the front band, where the LDR looks forward at the room. Their positions are fitted to this shell; the simulation samples the world from each probe. Light is relative brightness, and sound is a classroom input. The buttons, RGB LED and OLED are virtual devices in the right sidebar. The simulator publishes their state on `/fossbot/hat/state`.
+
+## HAT on the physical robot
+
+The same calls and views work on the robot. The physical bridge's `fossbot_hat` node publishes the real sensors on `/fossbot/hat/state`, so a lesson written in the simulator runs unchanged. Connect with **Physical robot** and select **Proximity sensors**, **Floor IR**, **Light and sound**, **Switches** or **RGB LED**. The readings differ from the simulator in these ways:
+
+| Reading | On the robot |
+| --- | --- |
+| `get_distance("ultrasonic")` | HC-SR04 range, up to 4 m, or `math.inf` with nothing in range. Raises an error if the sensor does not answer. |
+| `get_ir_distance(position)` | An approximate range from the analog IR reading, not calibrated for distance. Compare it with a threshold you measure in your room. `side_left` and `side_right` are the probes the PCB labels back-left and back-right. |
+| `get_floor_sensor(position)`, `check_on_line()` | Raw line-sensor counts, 0–1023, lower is darker. Measure your floor and tape to pick a threshold. `get_floor_distance()` raises an error: the line sensors measure brightness only. |
+| `get_light_sensor()` | Raw LDR counts, 0–1023. There is no light slider. |
+| `get_noise_detection()` | Microphone loudness, 0–100 percent, from the spread of recent samples. A quiet room reads a few percent. |
+| `is_button_pressed(n)` | The real SW1–SW4. The sidebar shows them but cannot press them. |
+| `set_rgb(r, g, b)` | Each channel is on or off: 128 and above turns it on. |
+| `write_oled(text)` | Raises an error. The robot's OLED shows its own status and Wi-Fi screens. |
 
 ## Install from source
 
@@ -126,8 +141,8 @@ Build the image and package the extension from the repository root. Packaging us
 
 ```sh
 docker compose build
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
 ```
 
 To test directly from a checkout, run `code --extensionDevelopmentPath="$PWD/student-vscode" "$PWD"` after building the image.

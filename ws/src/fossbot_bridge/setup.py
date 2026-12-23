@@ -32,6 +32,7 @@ setup(
             'gyro_sign_check = fossbot_bridge.gyro_sign_check:main',
             'wheel_calibrate = fossbot_bridge.wheel_calibrate:main',
             'dashboard = fossbot_bridge.dashboard:main',
+            'hat_node = fossbot_bridge.hat_node:main',
         ],
     },
 )

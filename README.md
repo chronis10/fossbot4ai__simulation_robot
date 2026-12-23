@@ -41,14 +41,14 @@ docker compose build
 
 The image includes ROS 2 Jazzy, Gazebo Harmonic, Nav2 and Python. VS Code runs on the PC. Gazebo and RViz can display their own windows on the PC through X11 or XWayland.
 
-Install **FOSSBot Classroom 0.12.0** using one of these methods.
+Install **FOSSBot Classroom 0.12.1** using one of these methods.
 
-- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.12.0.vsix`.
+- **Use the teacher’s installer.** In VS Code, choose **Extensions → … → Install from VSIX…** and select `fossbot-classroom-0.12.1.vsix`.
 - **Build the installer from this checkout.** With Node.js 22 and npm available, run the following from the repository root.
 
 ```bash
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
 ```
 
 If VS Code is already open after an upgrade, run **Developer: Reload Window** from the Command Palette. To check the Docker setup before class, run the [automated smoke test](#test-both-classroom-modes).
@@ -163,8 +163,8 @@ After pulling a new version of this repository, update each part in this order.
    until the window reloads.
 
    ```bash
-   (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
-   code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+   (cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
+   code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
    ```
 
 3. If you run the shared physical stack, copy its settings and recreate the
@@ -420,6 +420,7 @@ does not support multiple bridge containers on the same workstation.
 | `/fossbot/buttons` | `fossbot_msgs/Buttons` | ~90 Hz |
 | `/fossbot/light` | `sensor_msgs/Illuminance` (relative) | ~90 Hz |
 | `/fossbot/microphone`, `/fossbot/photodiode` | `std_msgs/Float32` (volts) | ~90 Hz |
+| `/fossbot/hat/state` | `std_msgs/String` (JSON, same layout as the simulator's HAT) | 10 Hz |
 | `/fossbot/battery` | `sensor_msgs/BatteryState` | ~90 Hz |
 | `/fossbot/link_status` | `fossbot_msgs/LinkStatus` | 2 Hz |
 
@@ -728,7 +729,7 @@ python3 student-vscode/test/smoke_jazzy.py
 
 The test checks the live camera, lidar and map, then runs the lidar stopping
 lesson. After the simulation shuts down, it starts the hardware bridge in a
-separate container and checks odometry and ultrasonic range using emulated
+separate container and checks odometry, ultrasonic range and the HAT sensors using emulated
 robot telemetry. Both containers use private loopback networking.
 
 The bridge and agent also have hardware-free unit tests:

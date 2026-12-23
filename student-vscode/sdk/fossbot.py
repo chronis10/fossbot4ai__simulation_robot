@@ -19,8 +19,8 @@ from std_msgs.msg import String
 from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
 
-HAT_STATE = "/fossbot/sim/hat/state"
-HAT_INPUT = "/fossbot/sim/hat/input"
+HAT_STATE = "/fossbot/hat/state"
+HAT_INPUT = "/fossbot/hat/input"
 PERIMETER = ("front_left", "front_right", "side_left", "side_right")
 FLOOR = ("left", "center", "right")
 
@@ -84,7 +84,10 @@ class Robot:
     def get_distance(self, sensor="lidar"):
         """Forward distance in metres. Infinity means no return in range."""
         if sensor == "ultrasonic":
-            return self._read(Range, "/fossbot/ultrasonic").range
+            value = self._read(Range, "/fossbot/ultrasonic").range
+            if math.isnan(value):
+                raise RuntimeError("The ultrasonic sensor is not answering. Check its cable.")
+            return value
         if sensor != "lidar":
             raise ValueError("Choose lidar or ultrasonic")
         scan = self._read(LaserScan, "/scan")
@@ -108,14 +111,14 @@ class Robot:
         return value
 
     def _hat(self, ready=lambda state: True):
-        """Wait for a fresh simulator snapshot containing the requested reading."""
+        """Wait for a fresh HAT snapshot (simulated or physical) containing the reading."""
         if HAT_STATE not in self.subscriptions:
             def receive(msg):
                 self.samples[HAT_STATE] = json.loads(msg.data)
             self.subscriptions[HAT_STATE] = self.node.create_subscription(String, HAT_STATE, receive, 1)
         self.samples.pop(HAT_STATE, None)
         self._wait(lambda: HAT_STATE in self.samples and ready(self.samples[HAT_STATE]),
-                   "the simulated FOSSBot HAT")
+                   "the FOSSBot HAT")
         return self.samples[HAT_STATE]
 
     def _hat_range(self, position):
@@ -129,13 +132,16 @@ class Robot:
         return self._hat_range(position)
 
     def get_floor_distance(self, position):
-        """Clearance under the given floor probe, in metres."""
+        """Clearance under the given floor probe, in metres (simulator only)."""
         if position not in FLOOR:
             raise ValueError("Choose left, center or right")
+        if self._hat().get("hardware"):
+            raise RuntimeError("The physical FOSSBot's line sensors measure brightness, not distance. "
+                               "Use get_floor_sensor() or check_on_line().")
         return self._hat_range("floor_" + position)
 
     def get_floor_sensor(self, position):
-        """Rendered floor brightness from 0 (black) to 1023 (white)."""
+        """Floor brightness from 0 (black) to 1023 (white); raw line-sensor counts on the robot."""
         if position not in FLOOR:
             raise ValueError("Choose left, center or right")
         return self._hat(lambda state: position in state["floor"])["floor"][position]
@@ -145,15 +151,19 @@ class Robot:
         if position not in FLOOR:
             raise ValueError("Choose left, center or right")
         probe = "floor_" + position
-        state = self._hat(lambda state: probe in state["ranges"] and position in state["floor"])
-        return state["ranges"][probe] is not None and state["floor"][position] < threshold
+        state = self._hat(lambda state: position in state["floor"]
+                          and (state.get("hardware") or probe in state["ranges"]))
+        if not state.get("hardware") and state["ranges"][probe] is None:
+            return False      # no floor within reach of the simulated probe
+        return state["floor"][position] < threshold
 
     def get_light_sensor(self):
         """Relative brightness at the LDR from 0 to 1023."""
         return self._hat(lambda state: state["light"] is not None)["light"]
 
     def get_noise_detection(self):
-        """Classroom sound input, 0 to 100 percent."""
+        """Sound level from 0 to 100 percent: the Classroom slider in the simulator,
+        the microphone's recent signal swing on the robot."""
         return self._hat()["noise"]
 
     def is_button_pressed(self, number):
@@ -161,25 +171,31 @@ class Robot:
             raise ValueError("Choose a switch from 1 to 4")
         buttons = self._hat()["buttons"]
         if number > len(buttons):
-            raise RuntimeError(f"SW{number} is unavailable in this simulator. Reconnect with the updated extension.")
+            raise RuntimeError(f"SW{number} is unavailable. Reconnect with the updated extension.")
         return buttons[number - 1]
 
-    def _set_hat(self, device, value):
+    def _set_hat(self, device, value, expected=None):
         if self.hat_writer is None:
             self.hat_writer = self.node.create_publisher(String, HAT_INPUT, 5)
-        self._wait(lambda: self.hat_writer.get_subscription_count() > 0, "the simulated FOSSBot HAT")
+        self._wait(lambda: self.hat_writer.get_subscription_count() > 0, "the FOSSBot HAT")
         self.hat_writer.publish(String(data=json.dumps({"device": device, "value": value})))
-        self._hat(lambda state: state[device] == value)
+        self._hat(lambda state: state[device] == (value if expected is None else expected))
 
     def set_rgb(self, red, green, blue):
         values = [red, green, blue]
         if not all(type(v) is int and 0 <= v <= 255 for v in values):
             raise ValueError("RGB channels must be integers from 0 to 255")
-        self._set_hat("rgb", values)
+        if self._hat().get("hardware"):
+            # Each channel of the robot's LED is on or off: 128 and above turns it on.
+            self._set_hat("rgb", values, [255 if v >= 128 else 0 for v in values])
+        else:
+            self._set_hat("rgb", values)
 
     def write_oled(self, text):
         if not isinstance(text, str) or len(text) > 168:
             raise ValueError("Use up to 168 characters for the OLED")
+        if self._hat().get("hardware"):
+            raise RuntimeError("The physical FOSSBot's OLED shows its own status and Wi-Fi screens.")
         self._set_hat("oled", text)
 
     def get_localization(self, frame="odom"):

@@ -39,7 +39,8 @@ function createViews(context, output, runtime) {
     }
 
     function available(key, target) {
-        if (target?.hardware && ['gazebo', 'proximity', 'floor', 'environment', 'switches', 'oled', 'rgb'].includes(key)) return false;
+        // The robot's OLED shows its own status screen, so only Gazebo and the OLED are simulator-only.
+        if (target?.hardware && ['gazebo', 'oled'].includes(key)) return false;
         return !['gazebo', 'rviz'].includes(key) || Boolean(process.env.DISPLAY);
     }
 

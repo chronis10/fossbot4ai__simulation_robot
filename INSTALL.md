@@ -28,8 +28,8 @@ Run the build from the repository root, next to `docker-compose.yml`. The image 
 The **FOSSBot Classroom** extension is planned for the Visual Studio Marketplace. Until the project team shares the official listing, build and install it from the clone. This needs Node.js 22 with npm:
 
 ```bash
-(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.0.vsix)
-code --install-extension student-vscode/fossbot-classroom-0.12.0.vsix
+(cd student-vscode && npx --yes @vscode/vsce package --no-dependencies --out fossbot-classroom-0.12.1.vsix)
+code --install-extension student-vscode/fossbot-classroom-0.12.1.vsix
 ```
 
 If VS Code was open, run **Developer: Reload Window** from the Command Palette.

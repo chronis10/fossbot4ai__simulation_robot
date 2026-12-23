@@ -55,7 +55,10 @@ function createHatView(key, card, send) {
             for (const [position, output] of sensors) {
                 const value = state.floor[position];
                 const clearance = state.ranges['floor_' + position];
-                if (clearance === null) {
+                if (state.hardware) {
+                    // The robot's line sensors report reflected light only.
+                    if (value !== undefined) output(value, (value < 200 ? 'Dark' : 'Light') + ' · ' + value);
+                } else if (clearance === null) {
                     output(null,'No floor in range');
                 } else if (clearance !== undefined && value !== undefined) {
                     output(value,(value < 200 ? 'Dark' : 'Light') + ' · ' + value + '\n' + distance(clearance, 1000, 'mm'));
@@ -66,6 +69,7 @@ function createHatView(key, card, send) {
     if (key === 'environment') {
         const ldr = gauge(root, 'LDR brightness (0–1023)',1023);
         const noise = gauge(root, 'Simulated sound level',100);
+        const noiseLabel = root.querySelectorAll('small')[1];
         const sliders = [];
         for (const [device, label] of [['light_level', 'Light level'], ['noise', 'Sound level']]) {
             const row = add(root, 'label', label + ' ');
@@ -79,11 +83,16 @@ function createHatView(key, card, send) {
                 value.value = slider.value + '%';
                 send({device, value: slider.valueAsNumber});
             };
-            sliders.push({device, slider, value});
+            sliders.push({device, slider, value, row});
         }
         return { update(state) {
             ldr(state.light,state.light ?? 'Waiting…');
             noise(state.noise,state.noise+'%');
+            if (state.hardware) {
+                noiseLabel.textContent = 'Microphone sound level';
+                for (const {row} of sliders) row.hidden = true;
+                return;
+            }
             for (const {device, slider, value} of sliders) {
                 slider.disabled = false;
                 if (!slider.matches(':active')) {
@@ -151,7 +160,8 @@ function createHatView(key, card, send) {
     window.addEventListener('blur', releaseAll);
     return { update(state) {
         buttons.forEach((button, i) => {
-            button.disabled = i >= state.buttons.length;
+            // The robot's switches are read-only here: press them on the robot.
+            button.disabled = state.hardware || i >= state.buttons.length;
             button.setAttribute('aria-pressed', String(state.buttons[i] === true));
         });
     }, dispose() {

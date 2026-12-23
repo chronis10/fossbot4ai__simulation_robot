@@ -74,6 +74,12 @@ def generate_launch_description():
         ),
         Node(
             package='fossbot_bridge',
+            executable='hat_node',
+            name='fossbot_hat',
+            output='screen',
+        ),
+        Node(
+            package='fossbot_bridge',
             executable='lidar_node',
             name='fossbot_lidar',
             output='screen',

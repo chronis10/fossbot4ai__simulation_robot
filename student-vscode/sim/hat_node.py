@@ -63,8 +63,8 @@ class SimHat(Node):
                           buttons=[False] * 4, rgb=[0, 0, 0], oled='')
         self.button_seen = [0.] * len(self.state['buttons'])
         self.brightness = None
-        self.writer = self.create_publisher(String, '/fossbot/sim/hat/state', 5)
-        self.create_subscription(String, '/fossbot/sim/hat/input', self.control, 20)
+        self.writer = self.create_publisher(String, '/fossbot/hat/state', 5)
+        self.create_subscription(String, '/fossbot/hat/input', self.control, 20)
         self.sonar = self.create_publisher(Range, '/fossbot/ultrasonic', qos_profile_sensor_data)
         self.range_views = {
             group: self.create_publisher(MarkerArray, '/fossbot/sim/views/' + group, 10)

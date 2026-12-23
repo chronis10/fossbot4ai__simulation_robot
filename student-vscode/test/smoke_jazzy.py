@@ -61,9 +61,14 @@ def check_simulation():
 
 def check_hardware_bridge():
     from fossbot import Robot
+    from fossbot_bridge import protocol
     from fossbot_bridge.protocol import FLAG_IMU_OK, TELEMETRY_PORT, pack_telemetry
 
     finished = Event()
+    # Known HAT readings: front-left IR at mid scale, LDR 700, dark left line sensor.
+    ADC = [0] * 16
+    ADC[protocol.ADC_DIST_FL], ADC[protocol.ADC_LDR], ADC[protocol.ADC_MIC] = 512, 700, 500
+    ADC[protocol.ADC_LINE_LEFT], ADC[protocol.ADC_LINE_MID], ADC[protocol.ADC_LINE_RIGHT] = 100, 600, 900
 
     def send_telemetry():
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
@@ -71,9 +76,9 @@ def check_hardware_bridge():
             while not finished.is_set():
                 packet = pack_telemetry(
                     seq=sequence, cmd_echo=0, t_robot=time.time(), enc_left=0, enc_right=0,
-                    adc=[0] * 16, imu=(0, 0, 9.81, 0, 0, 0), imu_temp=30, ultrasonic=1.25,
+                    adc=ADC, imu=(0, 0, 9.81, 0, 0, 0), imu_temp=30, ultrasonic=1.25,
                     duty_left=0, duty_right=0, supply_v=5.05, supply_a=0.1,
-                    buttons=0, flags=FLAG_IMU_OK,
+                    buttons=0b0010, flags=FLAG_IMU_OK,
                 )
                 sender.sendto(packet, ("127.0.0.1", TELEMETRY_PORT))
                 sequence += 1
@@ -85,12 +90,19 @@ def check_hardware_bridge():
         try:
             pose = robot.get_localization()
             distance = robot.get_distance("ultrasonic")
+            hat = (robot.get_ir_distance("front_left"), robot.get_light_sensor(),
+                   robot.get_noise_detection(), robot.get_floor_sensor("left"),
+                   robot.check_on_line("left"), robot.check_on_line("center"),
+                   robot.is_button_pressed(1), robot.is_button_pressed(2))
         finally:
             finished.set()
             telemetry.join()
         if pose.x != 0 or pose.y != 0 or not math.isclose(distance, 1.25, abs_tol=0.001):
             raise RuntimeError(f"Unexpected bridge data from loopback fixture: {pose}, {distance} m")
-        print(f"PASS hardware bridge odometry and ultrasonic ({distance:.2f} m)", flush=True)
+        expected = (0.05 + (1 - 512 / 1023) * 0.35, 700, 0, 100, True, False, False, True)
+        if not math.isclose(hat[0], expected[0], abs_tol=0.002) or hat[1:] != expected[1:]:
+            raise RuntimeError(f"Unexpected HAT readings {hat}, expected {expected}")
+        print(f"PASS hardware bridge odometry, ultrasonic ({distance:.2f} m) and HAT sensors", flush=True)
 
 
 def main():
