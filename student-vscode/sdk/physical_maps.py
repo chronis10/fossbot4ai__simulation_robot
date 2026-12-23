@@ -103,11 +103,11 @@ def load(node, root, name, pose, use_rviz_pose):
     if active or state == State.PRIMARY_STATE_ACTIVE:
         navigation(node, commands.PAUSE)
     maps = deque(maxlen=1)
-    node.create_subscription(OccupancyGrid, '/map', maps.append,
+    node.create_subscription(OccupancyGrid, '/map', lambda msg: maps.append(msg),
         QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     poses = deque(maxlen=1)
     if use_rviz_pose:
-        node.create_subscription(PoseWithCovarianceStamped, '/initialpose', poses.append, 10)
+        node.create_subscription(PoseWithCovarianceStamped, '/initialpose', lambda msg: poses.append(msg), 10)
         load_graph(node, stem, None, maps)
         pose = rviz_pose(node, poses)
     load_graph(node, stem, pose, maps)

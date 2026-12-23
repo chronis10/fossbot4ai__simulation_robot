@@ -251,7 +251,7 @@ class Robot:
         """Wait until the map publisher has supplied a grid for navigation."""
         received = []
         subscription = self.node.create_subscription(
-            OccupancyGrid, "/map", received.append,
+            OccupancyGrid, "/map", lambda msg: received.append(msg),
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         try:
             self._wait(lambda: bool(received), "/map")
